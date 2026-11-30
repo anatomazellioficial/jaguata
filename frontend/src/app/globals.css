@@ -92,6 +92,13 @@ body::before {
 .hero-in { animation: hero-sobe 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--atraso, 0s); }
 .hero-linha { animation: hero-linha 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--atraso, 0s); }
 
+/* ilustrações da landing: elementos que flutuam devagar e a faixa rolante de perfis */
+@keyframes flutua { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.flutua { animation: flutua 7s ease-in-out infinite; animation-delay: var(--atraso, 0s); }
+@keyframes faixa { to { transform: translateX(-50%); } }
+.marquee-trilho { display: flex; width: max-content; animation: faixa 55s linear infinite; }
+.marquee:hover .marquee-trilho { animation-play-state: paused; }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -123,5 +130,6 @@ body::before {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .shimmer, .ping-slow, .hero-in, .hero-linha { animation: none; }
+  .shimmer, .ping-slow, .hero-in, .hero-linha, .flutua, .marquee-trilho { animation: none; }
+  .marquee { overflow-x: auto; }
 }

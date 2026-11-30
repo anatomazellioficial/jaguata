@@ -7,6 +7,7 @@ const isProd = process.env.NODE_ENV === "production";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  devIndicators: false,   // sem o botão flutuante do Next no modo de desenvolvimento
   async headers() {
     const base = [
       { key: "X-Content-Type-Options", value: "nosniff" },

@@ -5,7 +5,9 @@ import { m as motion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { Logo } from "@/components/Logo";
 import { Avatar, Reveal, ScoreRing, easeOut, spring } from "@/components/ui";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Building2, Check, HeartHandshake } from "lucide-react";
+import { HeroArte, Pessoas } from "@/components/landing/Arte";
+import { Faixa, Faq, Numeros, Ods, Passos, Perfis } from "@/components/landing/Secoes";
 
 const CARGOS = ["Jovem Aprendiz", "Estagiário", "Trainee", "Assistente", "Analista", "Coordenador", "Gerente", "Diretor", "CEO"];
 
@@ -21,6 +23,7 @@ function Nav() {
         <a href="#como" className="transition-colors hover:text-navy">Como funciona</a>
         <a href="#recursos" className="transition-colors hover:text-navy">Recursos</a>
         <a href="#para-quem" className="transition-colors hover:text-navy">Para quem</a>
+        <a href="#duvidas" className="transition-colors hover:text-navy">Dúvidas</a>
       </div>
       <div className="flex items-center gap-1.5">
         <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-navy transition-colors hover:bg-navy/5">Entrar</Link>
@@ -223,7 +226,8 @@ export default function Home() {
     <main id="conteudo" tabIndex={-1} className="overflow-x-clip outline-none">
       <Nav />
 
-      <section ref={hero} className="mx-auto max-w-6xl px-5 pb-16 pt-36 text-center sm:pt-44">
+      <section ref={hero} className="relative isolate mx-auto max-w-6xl px-5 pb-16 pt-36 text-center sm:pt-44">
+        <HeroArte />
         <motion.div style={{ y: titleY, opacity: titleOpacity }}>
           <div className="glass hero-in mx-auto mb-8 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium">
             <span className="h-2 w-2 rounded-full bg-orange" /> Empregabilidade em rede · ODS 8
@@ -263,25 +267,12 @@ export default function Home() {
         <HeroCards />
       </section>
 
-      <section id="como" className="mx-auto max-w-6xl px-5 py-24">
-        <Reveal><h2 className="title mb-3 text-4xl sm:text-6xl">Como funciona</h2></Reveal>
-        <Reveal delay={0.05}><p className="mb-12 max-w-xl text-lg text-mute">Três passos, sem planilha e sem intermediário.</p></Reveal>
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            ["1", "A empresa escolhe o cargo", "Pelo cardápio fechado, com a régua certa para o porte."],
-            ["2", "O motor cruza território e perfil", "CNAE, raio em km, modelo de trabalho e vínculo viram um score."],
-            ["3", "A ONG chancela e envia", "Candidatos 18+ chegam com a referência da instituição."],
-          ].map(([n, t, d], i) => (
-            <Reveal key={n} delay={i * 0.1}>
-              <motion.div whileHover={{ y: -5 }} transition={spring} className="glass h-full rounded-[32px] p-7">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange text-lg font-bold text-navy">{n}</span>
-                <h3 className="title mt-6 text-2xl">{t}</h3>
-                <p className="mt-2 text-mute">{d}</p>
-              </motion.div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
+      <Faixa />
+      <Numeros />
+
+      <Passos />
+
+      <Perfis />
 
       <section className="mx-auto max-w-6xl px-5 py-12">
         <Reveal><h2 className="title mb-3 text-4xl sm:text-6xl">Pensada nos detalhes.</h2></Reveal>
@@ -298,6 +289,9 @@ export default function Home() {
             <Reveal key={c.t} delay={i * 0.1}>
               <motion.div whileHover={{ y: -5 }} transition={spring}
                 className={`h-full rounded-[36px] p-9 ${c.dark ? "on-dark bg-navy text-cream shadow-lift" : "glass"}`}>
+                <span aria-hidden className={`mb-5 flex h-12 w-12 items-center justify-center rounded-2xl ${c.dark ? "bg-orange text-navy" : "bg-navy text-cream"}`}>
+                  {c.dark ? <Building2 className="h-6 w-6" /> : <HeartHandshake className="h-6 w-6" />}
+                </span>
                 <h3 className="title text-3xl">{c.t}</h3>
                 <p className={`mt-2 ${c.dark ? "text-cream/70" : "text-mute"}`}>{c.d}</p>
                 <ul className="mt-6 space-y-3">
@@ -320,9 +314,13 @@ export default function Home() {
         </div>
       </section>
 
+      <Ods />
+
+      <Faq />
+
       <section className="mx-auto max-w-6xl px-5 pb-28">
         <Reveal>
-          <div className="on-dark relative overflow-hidden rounded-[44px] bg-navy px-8 py-20 text-center text-cream">
+          <div className="on-dark relative overflow-hidden rounded-[44px] bg-navy px-8 pb-48 pt-20 text-center text-cream sm:pb-56">
             <motion.span animate={{ x: [0, 40, 0], y: [0, -20, 0] }} transition={{ repeat: Infinity, duration: 14, ease: "easeInOut" }}
               className="absolute -left-20 -top-24 hidden h-72 w-72 rounded-full bg-orange/40 blur-3xl md:block" />
             <motion.span animate={{ x: [0, -40, 0], y: [0, 24, 0] }} transition={{ repeat: Infinity, duration: 16, ease: "easeInOut" }}
@@ -334,6 +332,7 @@ export default function Home() {
                 Criar conta
               </motion.span>
             </Link>
+            <Pessoas escuro className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-40 w-full max-w-2xl sm:h-48" />
           </div>
         </Reveal>
       </section>
