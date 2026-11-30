@@ -61,12 +61,14 @@ public final class Responses {
                                TipoContrato tipoContrato, ModeloTrabalho modeloTrabalho,
                                String cepAtuacao, StatusVaga status,
                                Escolaridade escolaridadeMinima, RegimeContratacao regime, List<String> skills,
-                               List<GrupoPrioritario> gruposPrioritarios, String justificativaAfirmativa) {
+                               List<GrupoPrioritario> gruposPrioritarios, String justificativaAfirmativa,
+                               List<String> responsabilidades, Integer salarioMin, Integer salarioMax) {
         public static VagaResponse from(Vaga v) {
             return new VagaResponse(v.getId(), v.getEmpresa().getId(), v.getNivelCargo(), v.getTituloExibicao(),
                     v.getTipoContrato(), v.getModeloTrabalho(), v.getCepAtuacao(), v.getStatus(),
                     v.getEscolaridadeMinima(), v.getRegime(), List.copyOf(v.getSkills()),
-                    List.copyOf(v.getGruposPrioritarios()), v.getJustificativaAfirmativa());
+                    List.copyOf(v.getGruposPrioritarios()), v.getJustificativaAfirmativa(),
+                    v.listaResponsabilidades(), v.getSalarioMin(), v.getSalarioMax());
         }
     }
 
@@ -74,13 +76,13 @@ public final class Responses {
     /** @param motivos por que o candidato pontuou assim (sem gênero, raça/cor, tags ou nome de grupo). */
     public record MatchResponse(UUID id, UUID vagaId, String tituloVaga, UUID candidatoId,
                                 String candidatoNome, UUID ongId, BigDecimal matchScore, StatusMatch status,
-                                List<com.jaguata.plataforma.service.Motivo> motivos) {
+                                List<com.jaguata.plataforma.service.Motivo> motivos, DetalheVagaOng vaga) {
         private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
         public static MatchResponse from(Match m) {
             return new MatchResponse(m.getId(), m.getVaga().getId(), m.getVaga().getTituloExibicao(),
                     m.getCandidato().getId(), m.getCandidato().getNomeCompleto(), m.getOng().getId(),
-                    m.getMatchScore(), m.getStatus(), motivos(m.getScoreDetalhe()));
+                    m.getMatchScore(), m.getStatus(), motivos(m.getScoreDetalhe()), DetalheVagaOng.de(m.getVaga()));
         }
 
         private static List<com.jaguata.plataforma.service.Motivo> motivos(String json) {
@@ -206,6 +208,29 @@ public final class Responses {
     public record RegistroResponse(UUID entidadeId, String email, PapelUsuario papel, boolean verificacaoPendente) {
     }
 
-    public record CargoResponse(NivelCargo codigo, String rotulo) {
+    /** Item do cardápio com o template do cargo: responsabilidades sugeridas e faixa salarial de referência. */
+    public record CargoResponse(NivelCargo codigo, String rotulo, List<String> responsabilidades,
+                                int salarioMin, int salarioMax, int limiteMin, int limiteMax) {
+        public static CargoResponse de(NivelCargo c) {
+            var t = com.jaguata.plataforma.domain.CatalogoCargos.de(c);
+            return new CargoResponse(c, c.getRotulo(), t.responsabilidades(), t.salarioMin(), t.salarioMax(),
+                    com.jaguata.plataforma.domain.CatalogoCargos.limiteInferior(c), com.jaguata.plataforma.domain.CatalogoCargos.limiteSuperior(c));
+        }
+    }
+
+    /**
+     * Visão da ONG sobre a vaga: responsabilidades e faixa salarial. Em vaga rebaixada pela Matriz de Complexidade
+     * (Diretor/CEO de micro e pequena empresa), a ONG vê o template e o teto salarial de Gerente, nunca o de Diretor/CEO.
+     */
+    public record DetalheVagaOng(List<String> responsabilidades, Integer salarioMin, Integer salarioMax) {
+        public static DetalheVagaOng de(Vaga v) {
+            if (v.rebaixada()) {
+                var gerente = com.jaguata.plataforma.domain.CatalogoCargos.de(NivelCargo.GERENTE);
+                Integer min = v.getSalarioMin() == null ? null : Math.min(v.getSalarioMin(), gerente.salarioMax());
+                Integer max = v.getSalarioMax() == null ? null : Math.min(v.getSalarioMax(), gerente.salarioMax());
+                return new DetalheVagaOng(gerente.responsabilidades(), min, max);
+            }
+            return new DetalheVagaOng(v.listaResponsabilidades(), v.getSalarioMin(), v.getSalarioMax());
+        }
     }
 }

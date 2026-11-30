@@ -1,6 +1,7 @@
 package com.jaguata.plataforma.service;
 
 import com.jaguata.plataforma.conta.AuditoriaService;
+import com.jaguata.plataforma.domain.CatalogoCargos;
 import com.jaguata.plataforma.domain.Empresa;
 import com.jaguata.plataforma.domain.Vaga;
 import com.jaguata.plataforma.domain.enums.Escolaridade;
@@ -46,12 +47,16 @@ public class VagaService {
             RegimeContratacao regime,
             List<String> skills,
             Set<GrupoPrioritario> gruposPrioritarios,
-            String justificativaAfirmativa) {
+            String justificativaAfirmativa,
+            List<String> responsabilidades,
+            Integer salarioMin,
+            Integer salarioMax) {
 
         /** Vaga sem requisitos adicionais (atalho usado em testes e integrações simples). */
         public CriarVagaCommand(NivelCargo nivelCargo, TipoContrato tipoContrato, ModeloTrabalho modeloTrabalho,
                                 String cepAtuacao, double lat, double lng) {
-            this(nivelCargo, tipoContrato, modeloTrabalho, cepAtuacao, lat, lng, null, null, null, null, null);
+            this(nivelCargo, tipoContrato, modeloTrabalho, cepAtuacao, lat, lng, null, null, null, null, null,
+                    null, null, null);
         }
     }
 
@@ -110,7 +115,44 @@ public class VagaService {
         vaga.setSkills(normalizarSkills(cmd.skills()));
         vaga.setGruposPrioritarios(new LinkedHashSet<>(grupos));
         vaga.setJustificativaAfirmativa(grupos.isEmpty() ? null : justificativa);
+        vaga.definirResponsabilidades(validarResponsabilidades(cmd.nivelCargo(), cmd.responsabilidades()));
+        validarSalario(cmd.nivelCargo(), cmd.salarioMin(), cmd.salarioMax());
+        vaga.setSalarioMin(cmd.salarioMin());
+        vaga.setSalarioMax(cmd.salarioMax());
         return grupos;
+    }
+
+    /**
+     * Sem texto livre: cada responsabilidade precisa existir no template do cargo (comparação sem acento/caixa).
+     * Lista vazia = todas as do template; a ordem do template é preservada.
+     */
+    public static List<String> validarResponsabilidades(NivelCargo cargo, List<String> escolhidas) {
+        List<String> template = CatalogoCargos.de(cargo).responsabilidades();
+        if (escolhidas == null || escolhidas.isEmpty()) return template;
+        Set<String> chaves = escolhidas.stream().map(TextoUtil::chave).collect(Collectors.toSet());
+        Set<String> validas = template.stream().map(TextoUtil::chave).collect(Collectors.toSet());
+        if (!validas.containsAll(chaves)) {
+            throw new RegraNegocioException("As responsabilidades devem ser escolhidas entre as do cargo selecionado.");
+        }
+        return template.stream().filter(t -> chaves.contains(TextoUtil.chave(t))).toList();
+    }
+
+    /** A faixa é opcional (os dois valores juntos), coerente e dentro da folga em torno da referência do cargo. */
+    public static void validarSalario(NivelCargo cargo, Integer min, Integer max) {
+        if (min == null && max == null) return;
+        if (min == null || max == null) {
+            throw new RegraNegocioException("Informe a faixa salarial completa (mínimo e máximo) ou deixe os dois em branco.");
+        }
+        if (min > max) {
+            throw new RegraNegocioException("O salário mínimo não pode ser maior que o máximo.");
+        }
+        int piso = CatalogoCargos.limiteInferior(cargo);
+        int teto = CatalogoCargos.limiteSuperior(cargo);
+        if (min < piso || max > teto) {
+            throw new RegraNegocioException("Para " + cargo.getRotulo() + ", a faixa salarial deve ficar entre R$ "
+                    + piso + " e R$ " + teto + " (a referência é de R$ " + CatalogoCargos.de(cargo).salarioMin()
+                    + " a R$ " + CatalogoCargos.de(cargo).salarioMax() + ").");
+        }
     }
 
     /**

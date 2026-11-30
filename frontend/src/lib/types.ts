@@ -20,7 +20,11 @@ export interface Vaga {
   tipoContrato: TipoContrato; modeloTrabalho: ModeloTrabalho; cepAtuacao: string; status: StatusVaga;
   escolaridadeMinima: string | null; regime: string | null; skills: string[];
   gruposPrioritarios: string[]; justificativaAfirmativa: string | null;
+  /** Escolhidas no template do cargo; faixa salarial mensal (R$), opcional. */
+  responsabilidades: string[]; salarioMin: number | null; salarioMax: number | null;
 }
+/** O que a ONG vê da vaga (em vaga rebaixada pela Matriz de Complexidade, o template e o teto de Gerente). */
+export interface DetalheVagaOng { responsabilidades: string[]; salarioMin: number | null; salarioMax: number | null }
 /** Um critério do score: quanto valeu, de quanto, e uma nota curta (nunca revela atributos sensíveis). */
 export interface Motivo { criterio: string; pontos: number; maximo: number; nota: string | null }
 export interface CandidatoEdicao {
@@ -33,6 +37,8 @@ export interface Match {
   ongId: string; status: StatusMatch; motivos: Motivo[];
   /** Só a ONG recebe a nota; a empresa vê apenas a posição no ranking (evita inferir grupos de vagas afirmativas). */
   matchScore?: number; posicao?: number | null;
+  /** Visão da ONG sobre a vaga (responsabilidades e faixa salarial). */
+  vaga?: DetalheVagaOng;
 }
 export interface AdminOng {
   id: string; cnpj: string; razaoSocial: string; cnaePrincipal: string;
@@ -42,7 +48,11 @@ export interface Resumo {
   empresas: number; ongs: number; ongsVerificadas: number; ongsPendentes: number;
   candidatos: number; vagasAbertas: number; matchesPorStatus: Record<StatusMatch, number>;
 }
-export interface Cargo { codigo: NivelCargo; rotulo: string }
+/** Item do cardápio com o template: responsabilidades sugeridas e faixa salarial de referência (R$/mês). */
+export interface Cargo {
+  codigo: NivelCargo; rotulo: string; responsabilidades: string[];
+  salarioMin: number; salarioMax: number; limiteMin: number; limiteMax: number;
+}
 
 export const ROTULO_CONTRATO: Record<TipoContrato, string> = {
   FIXO: "Fixo / tempo indeterminado",

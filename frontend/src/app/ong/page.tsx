@@ -2,6 +2,7 @@
 
 import { AnimatePresence, m as motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
+import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
 import { CepField } from "@/components/Lookups";
 import { Shell } from "@/components/Shell";
 import { Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Skeleton, StatusBadge, spring } from "@/components/ui";
@@ -69,6 +70,7 @@ export default function OngPage() {
 function Fila({ ongId, novoCadastro }: { ongId: string; novoCadastro: number }) {
   const [aba, setAba] = useState<StatusMatch>("SUGERIDO");
   const [matches, setMatches] = useState<Match[]>();
+  const [vagaAberta, setVagaAberta] = useState<string>();
   const [erro, setErro] = useState<string>();
 
   const carregar = useCallback(async () => {
@@ -115,7 +117,7 @@ function Fila({ ongId, novoCadastro }: { ongId: string; novoCadastro: number }) 
               <Avatar name={m.candidatoNome} size={48} />
               <div className="min-w-0 flex-1 basis-40">
                 <p className="truncate text-lg font-semibold tracking-tight">{m.candidatoNome}</p>
-                <p className="truncate text-sm text-mute">para {m.tituloVaga}</p>
+                <p className="truncate text-sm text-mute">para {m.tituloVaga}{formatarFaixa(m.vaga?.salarioMin, m.vaga?.salarioMax) ? ` · ${formatarFaixa(m.vaga?.salarioMin, m.vaga?.salarioMax)}` : ""}</p>
               </div>
               <ScoreRing score={m.matchScore ?? 0} size={50} />
               <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +127,12 @@ function Fila({ ongId, novoCadastro }: { ongId: string; novoCadastro: number }) 
                   <Button size="sm" variant="danger" onClick={() => mover(m.id, "RECUSADO")}>Descartar</Button>
                 </>}
                 {m.status === "ENVIADO" && <Button size="sm" variant="danger" onClick={() => mover(m.id, "RECUSADO")}>Retirar</Button>}
+                <Button size="sm" variant="ghost" aria-expanded={vagaAberta === m.id}
+                  onClick={() => setVagaAberta(vagaAberta === m.id ? undefined : m.id)}>Sobre a vaga</Button>
               </div>
+              {vagaAberta === m.id && m.vaga && (
+                <div className="basis-full"><DetalheVaga {...m.vaga} /></div>
+              )}
             </motion.li>
           ))}
         </AnimatePresence>
@@ -371,7 +378,7 @@ function NovoCandidato({ ongId, inicial, onCadastrado, onFechar }: {
               <motion.button key={t.categoria + t.tag} type="button" layout
                 initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={spring}
                 onClick={() => setTags((s) => s.filter((x) => x !== t))} title="Remover" aria-label={`Remover ${t.tag}`}
-                className="rounded-full bg-sun/50 px-3 py-1 text-xs font-semibold hover:bg-brick/10 hover:text-brick">
+                className="inline-flex items-center gap-1.5 rounded-full bg-sun/50 px-3 py-1 text-xs font-semibold hover:bg-brick/10 hover:text-brick">
                 {t.tag} <X className="h-3 w-3" aria-hidden />
               </motion.button>
             ))}

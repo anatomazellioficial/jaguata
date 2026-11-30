@@ -167,6 +167,90 @@ class ApiRestTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ENTREVISTA"));
     }
 
+    // ---------- templates do cardápio: responsabilidades e faixa salarial ----------
+    @Test
+    void cardapioTrazTemplateEFaixaDeCadaCargo() throws Exception {
+        Conta e = registrarEmpresaME();
+        call(HttpMethod.GET, "/api/cardapio/cargos", null, e.token())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(9)))
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].salarioMin").value(3000))
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].responsabilidades[0]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].limiteMax").value(15000));
+    }
+
+    @Test
+    void vagaSemInformarNadaRecebeTodasAsResponsabilidadesDoTemplateESemSalario() throws Exception {
+        Conta e = registrarEmpresaME();
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", """
+                {"nivelCargo":"ASSISTENTE","tipoContrato":"FIXO","modeloTrabalho":"PRESENCIAL","cepAtuacao":"01001000"}
+                """, e.token())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.responsabilidades", hasSize(4)))
+                .andExpect(jsonPath("$.salarioMin").doesNotExist());
+    }
+
+    @Test
+    void vagaGuardaResponsabilidadesEscolhidasEFaixaSalarial() throws Exception {
+        Conta e = registrarEmpresaME();
+        String resp = null;
+        var r = call(HttpMethod.GET, "/api/cardapio/cargos", null, e.token()).andReturn().getResponse();
+        for (JsonNode c : json.readTree(r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))) {
+            if (c.get("codigo").asText().equals("ANALISTA")) resp = c.get("responsabilidades").get(1).asText();
+        }
+        String id = body(call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", """
+                {"nivelCargo":"ANALISTA","tipoContrato":"FIXO","modeloTrabalho":"HIBRIDO","cepAtuacao":"01001000",
+                 "responsabilidades":[%s],"salarioMin":4000,"salarioMax":6500}
+                """.formatted(json.writeValueAsString(resp)), e.token())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.responsabilidades", hasSize(1)))
+                .andExpect(jsonPath("$.responsabilidades[0]").value(resp))
+                .andExpect(jsonPath("$.salarioMin").value(4000))
+                .andExpect(jsonPath("$.salarioMax").value(6500))).get("id").asText();
+        call(HttpMethod.GET, "/api/vagas/" + id, null, e.token())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.salarioMax").value(6500));
+    }
+
+    @Test
+    void faixaOuResponsabilidadeInvalidasSaoRecusadas() throws Exception {
+        Conta e = registrarEmpresaME();
+        String base = "{\"nivelCargo\":\"ANALISTA\",\"tipoContrato\":\"FIXO\",\"modeloTrabalho\":\"PRESENCIAL\",\"cepAtuacao\":\"01001000\"";
+        for (String extra : new String[]{
+                ",\"salarioMin\":4000",                                   // faixa incompleta
+                ",\"salarioMin\":7000,\"salarioMax\":4000",              // mínimo maior que o máximo
+                ",\"salarioMin\":3000,\"salarioMax\":90000",             // erro de digitação (fora da folga)
+                ",\"responsabilidades\":[\"Texto livre qualquer\"]"}) {   // fora do template
+            call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", base + extra + "}", e.token())
+                    .andExpect(status().isUnprocessableEntity());
+        }
+    }
+
+    @Test
+    void ongVeResponsabilidadesEFaixaMasVagaRebaixadaMostraOTetoDeGerente() throws Exception {
+        Conta ong = ongVerificada();
+        Conta empresa = registrarEmpresaME();     // ME: Diretor é rebaixado na visão da ONG
+        call(HttpMethod.POST, "/api/ongs/" + ong.id() + "/candidatos", candidatoJson(30), ong.token())
+                .andExpect(status().isCreated());
+        String vaga = body(call(HttpMethod.POST, "/api/empresas/" + empresa.id() + "/vagas", """
+                {"nivelCargo":"DIRETOR","tipoContrato":"FIXO","modeloTrabalho":"PRESENCIAL","cepAtuacao":"01001000",
+                 "salarioMin":20000,"salarioMax":30000}
+                """, empresa.token()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.salarioMax").value(30000))).get("id").asText();   // a empresa vê o que digitou
+        call(HttpMethod.POST, "/api/vagas/" + vaga + "/matches/sugestoes?raioKm=10", null, empresa.token())
+                .andExpect(status().isCreated());
+        try {
+            call(HttpMethod.GET, "/api/ongs/" + ong.id() + "/matches", null, ong.token())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].tituloVaga").value("Coordenador/Gerente"))
+                    .andExpect(jsonPath("$[0].vaga.salarioMax").value(18000))     // teto de Gerente, nunca o de Diretor
+                    .andExpect(jsonPath("$[0].vaga.responsabilidades", hasSize(4)));
+        } finally {
+            // o banco é compartilhado: sem verificação, o candidato deixa de aparecer nas buscas dos outros testes
+            call(HttpMethod.POST, "/api/admin/ongs/" + ong.id() + "/revogar", null, login(ADMIN_EMAIL, ADMIN_SENHA))
+                    .andExpect(status().isOk());
+        }
+    }
+
     // ---------- autenticação ----------
     @Test
     void semTokenRetorna401() throws Exception {

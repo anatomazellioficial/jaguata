@@ -73,7 +73,8 @@ public class VagaController {
         Localizacao loc = consulta.cep(req.cepAtuacao());
         return VagaResponse.from(vagas.atualizar(id, new CriarVagaCommand(req.nivelCargo(), req.tipoContrato(),
                 req.modeloTrabalho(), loc.cep(), loc.lat(), loc.lng(), req.escolaridadeMinima(), req.regime(),
-                req.skills(), req.gruposPrioritarios(), req.justificativaAfirmativa())));
+                req.skills(), req.gruposPrioritarios(), req.justificativaAfirmativa(), req.responsabilidades(),
+                req.salarioMin(), req.salarioMax())));
     }
 
     @DeleteMapping("/vagas/{id}")
@@ -86,7 +87,7 @@ public class VagaController {
     /** Cardápio fechado de cargos, para o frontend montar o seletor. */
     @GetMapping("/cardapio/cargos")
     public List<CargoResponse> cardapio() {
-        return Arrays.stream(NivelCargo.values()).map(c -> new CargoResponse(c, c.getRotulo())).toList();
+        return Arrays.stream(NivelCargo.values()).map(CargoResponse::de).toList();
     }
 
     public record Opcao(String codigo, String rotulo) {

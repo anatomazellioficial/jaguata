@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXEMPLO_CANDIDATO, EXEMPLO_VAGA, PASSOS, estadoInicial, pontuar, sugerir, type Cand, type VagaDemo } from "./dados";
+import { CARGOS, EXEMPLO_CANDIDATO, EXEMPLO_VAGA, PASSOS, cargoDe, estadoInicial, paraCargo, pontuar, sugerir, visaoOng, type Cand, type VagaDemo } from "./dados";
 
 const vaga: VagaDemo = { id: "v1", ...EXEMPLO_VAGA };
 const cand = (c: Partial<Cand> = {}): Cand => ({ id: "x", ...EXEMPLO_CANDIDATO, ...c });
@@ -30,5 +30,28 @@ describe("protótipo: motor de pontuação", () => {
   it("o roteiro tem 8 passos e nenhum começa concluído", () => {
     expect(PASSOS).toHaveLength(8);
     expect(PASSOS.some((p) => p.feito(estadoInicial()))).toBe(false);
+  });
+
+  it("cada cargo do cardápio traz responsabilidades e faixa coerente, e escolher o cargo carrega o template", () => {
+    expect(CARGOS).toHaveLength(9);
+    for (const c of CARGOS) {
+      expect(c.responsabilidades.length).toBeGreaterThan(0);
+      expect(c.salarioMin).toBeGreaterThan(0);
+      expect(c.salarioMin).toBeLessThan(c.salarioMax);
+    }
+    const v = paraCargo("ANALISTA");
+    expect(v.titulo).toBe("Analista");
+    expect(v.responsabilidades).toEqual(cargoDe("ANALISTA").responsabilidades);
+    expect(v.responsabilidades).not.toBe(cargoDe("ANALISTA").responsabilidades);   // cópia: marcar/desmarcar não altera o catálogo
+    expect([v.salarioMin, v.salarioMax]).toEqual([3000, 7500]);
+  });
+
+  it("a ONG vê Diretor e CEO da empresa ME como Coordenador/Gerente, com o teto de Gerente", () => {
+    const diretor: VagaDemo = { ...vaga, ...paraCargo("DIRETOR"), salarioMin: 20000, salarioMax: 30000 };
+    const o = visaoOng(diretor);
+    expect(o.titulo).toBe("Coordenador/Gerente");
+    expect(o.salarioMax).toBe(cargoDe("GERENTE").salarioMax);
+    expect(o.responsabilidades).toEqual(cargoDe("GERENTE").responsabilidades);
+    expect(visaoOng({ ...vaga, ...paraCargo("ANALISTA") }).titulo).toBe("Analista");
   });
 });

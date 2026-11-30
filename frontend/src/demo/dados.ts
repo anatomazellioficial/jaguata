@@ -12,8 +12,13 @@ export interface Cand {
   /** Autodeclaração: fica só com a ONG; a empresa nunca a recebe. */
   grupos: string[];
 }
+export type CodigoCargo =
+  | "APRENDIZ" | "ESTAGIARIO" | "TRAINEE" | "ASSISTENTE" | "ANALISTA" | "COORDENADOR" | "GERENTE" | "DIRETOR" | "CEO";
+/** Template do cardápio: ao escolher o cargo, carrega responsabilidades e faixa salarial de referência (R$/mês). */
+export interface CargoDemo { codigo: CodigoCargo; rotulo: string; responsabilidades: string[]; salarioMin: number; salarioMax: number }
 export interface VagaDemo {
-  id: string; titulo: string; modelo: ModeloTrabalho; cep: string; escolaridadeMin: Cand["escolaridade"] | "";
+  id: string; cargo: CodigoCargo; titulo: string; responsabilidades: string[]; salarioMin: number; salarioMax: number;
+  modelo: ModeloTrabalho; cep: string; escolaridadeMin: Cand["escolaridade"] | "";
   skills: string[]; afirmativa: boolean; grupos: string[]; justificativa: string;
 }
 export interface Motivo { criterio: string; pontos: number; maximo: number; nota: string }
@@ -27,6 +32,68 @@ export interface Estado {
 
 export const ROTULO_ESC = { FUND: "Fundamental", MEDIO: "Ensino médio", TECNICO: "Técnico", SUPERIOR: "Superior" } as const;
 const NIVEL = { FUND: 0, MEDIO: 1, TECNICO: 2, SUPERIOR: 3 } as const;
+
+/** Cardápio de cargos (cópia reduzida do catálogo real: 3 responsabilidades por cargo). */
+export const CARGOS: CargoDemo[] = [
+  { codigo: "APRENDIZ", rotulo: "Jovem Aprendiz", salarioMin: 800, salarioMax: 1600, responsabilidades: [
+    "Acompanhar e apoiar as rotinas da área sob orientação de um tutor",
+    "Aprender os processos e ferramentas da empresa durante a formação",
+    "Executar tarefas administrativas ou operacionais simples"] },
+  { codigo: "ESTAGIARIO", rotulo: "Estagiário", salarioMin: 1000, salarioMax: 2500, responsabilidades: [
+    "Apoiar a equipe nas atividades relacionadas ao curso (técnico ou superior)",
+    "Executar tarefas definidas pelo supervisor de estágio",
+    "Registrar e organizar informações e documentos da área"] },
+  { codigo: "TRAINEE", rotulo: "Trainee", salarioMin: 2500, salarioMax: 4500, responsabilidades: [
+    "Rodar o programa de rodízio entre áreas para conhecer o negócio",
+    "Conduzir projetos de melhoria com acompanhamento de um mentor",
+    "Apresentar resultados e aprendizados à liderança"] },
+  { codigo: "ASSISTENTE", rotulo: "Assistente", salarioMin: 1800, salarioMax: 3200, responsabilidades: [
+    "Executar as rotinas operacionais e administrativas da área",
+    "Atender clientes, fornecedores ou colegas e registrar as demandas",
+    "Manter cadastros, planilhas e documentos atualizados",
+    "Apoiar analistas e coordenadores nas entregas do dia a dia"] },
+  { codigo: "ANALISTA", rotulo: "Analista", salarioMin: 3000, salarioMax: 7500, responsabilidades: [
+    "Analisar dados e processos da área e propor melhorias",
+    "Produzir relatórios e indicadores para a tomada de decisão",
+    "Conduzir projetos e rotinas com autonomia"] },
+  { codigo: "COORDENADOR", rotulo: "Coordenador / Supervisor", salarioMin: 6000, salarioMax: 11000, responsabilidades: [
+    "Coordenar a rotina e a distribuição de tarefas da equipe",
+    "Acompanhar metas, prazos e qualidade das entregas",
+    "Dar feedback e desenvolver as pessoas da equipe"] },
+  { codigo: "GERENTE", rotulo: "Gerente", salarioMin: 9000, salarioMax: 18000, responsabilidades: [
+    "Definir o planejamento e as metas da área",
+    "Gerir orçamento, indicadores e resultados",
+    "Liderar coordenadores e a equipe, com foco em retenção e sucessão"] },
+  { codigo: "DIRETOR", rotulo: "Diretor", salarioMin: 15000, salarioMax: 35000, responsabilidades: [
+    "Definir a estratégia e os resultados da diretoria",
+    "Responder pelo orçamento e pelos indicadores globais da área",
+    "Liderar gerentes e construir o pipeline de liderança"] },
+  { codigo: "CEO", rotulo: "CEO", salarioMin: 25000, salarioMax: 80000, responsabilidades: [
+    "Responder pelos resultados e pela estratégia da empresa",
+    "Liderar a diretoria e a cultura organizacional",
+    "Decidir sobre investimentos, parcerias e expansão"] },
+];
+
+export const cargoDe = (c: CodigoCargo) => CARGOS.find((x) => x.codigo === c)!;
+
+/** Campos da vaga que dependem do cargo escolhido (template completo: todas as responsabilidades e a faixa de referência). */
+export function paraCargo(c: CodigoCargo) {
+  const t = cargoDe(c);
+  return { cargo: c, titulo: t.rotulo, responsabilidades: [...t.responsabilidades], salarioMin: t.salarioMin, salarioMax: t.salarioMax };
+}
+
+/**
+ * Visão da ONG sobre a vaga. A empresa do protótipo é ME: Diretor e CEO aparecem como "Coordenador/Gerente", com o
+ * template e o teto salarial de Gerente (Matriz de Complexidade).
+ */
+export function visaoOng(v: VagaDemo) {
+  if (v.cargo === "DIRETOR" || v.cargo === "CEO") {
+    const g = cargoDe("GERENTE");
+    return { titulo: "Coordenador/Gerente", responsabilidades: g.responsabilidades,
+      salarioMin: Math.min(v.salarioMin, g.salarioMax), salarioMax: Math.min(v.salarioMax, g.salarioMax) };
+  }
+  return { titulo: v.titulo, responsabilidades: v.responsabilidades, salarioMin: v.salarioMin, salarioMax: v.salarioMax };
+}
 
 export const GRUPOS = ["Mulheres", "Pessoas negras", "50+", "PCD", "Egressos do sistema prisional"];
 
@@ -62,7 +129,7 @@ export const EXEMPLO_CANDIDATO: Omit<Cand, "id"> = {
 
 /** Vaga de exemplo do passo 3. */
 export const EXEMPLO_VAGA: Omit<VagaDemo, "id"> = {
-  titulo: "Auxiliar de padaria", modelo: "PRESENCIAL", cep: "13015-904", escolaridadeMin: "MEDIO",
+  ...paraCargo("ASSISTENTE"), salarioMin: 2000, salarioMax: 3000, modelo: "PRESENCIAL", cep: "13015-904", escolaridadeMin: "MEDIO",
   skills: ["Panificação", "Atendimento", "Caixa"], afirmativa: true, grupos: ["Pessoas negras", "50+"],
   justificativa: "Ampliar a presença de pessoas negras e 50+ na equipe de produção.",
 };
@@ -119,7 +186,7 @@ export const PASSOS: Passo[] = [
     texto: "A ONG conhece as pessoas e cadastra perfil, habilidades e, se a pessoa quiser, autodeclarações (que a empresa nunca vê).",
     feito: (e) => e.candidatos.length > base.length },
   { n: 4, papel: "empresa", aba: "vagas", titulo: "Empresa publica a vaga",
-    texto: "Cargo, modelo, CEP, requisitos e, se quiser, vaga afirmativa com justificativa (que fica na auditoria).",
+    texto: "Cargo do cardápio (sem texto livre), com responsabilidades e faixa salarial do template, mais modelo, CEP, requisitos e, se quiser, vaga afirmativa com justificativa.",
     feito: (e) => e.vagas.length > 0 },
   { n: 5, papel: "empresa", aba: "vagas", titulo: "Match explicável",
     texto: "O motor ranqueia por proximidade, formação, habilidades etc. A empresa vê a posição e o “Por quê?”, nunca a nota.",

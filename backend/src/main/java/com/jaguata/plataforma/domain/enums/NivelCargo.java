@@ -31,9 +31,11 @@ public enum NivelCargo {
      * para "Coordenador/Gerente". Médio/grande porte segue a régua estrita.
      */
     public String tituloExibicaoPara(PorteEmpresa porte) {
-        if (porte.isMicroOuPequena() && (this == DIRETOR || this == CEO)) {
-            return "Coordenador/Gerente";
-        }
-        return rotulo;
+        return rebaixadoPara(porte) ? "Coordenador/Gerente" : rotulo;
+    }
+
+    /** Micro/pequena empresa com cargo de alto escalão: a ONG vê a vaga rebaixada (Matriz de Complexidade). */
+    public boolean rebaixadoPara(PorteEmpresa porte) {
+        return porte.isMicroOuPequena() && (this == DIRETOR || this == CEO);
     }
 }

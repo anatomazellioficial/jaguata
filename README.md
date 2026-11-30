@@ -33,6 +33,7 @@ Plataforma de *matchmaking* B2B que conecta **empresas** (foco em PMEs) a **ONGs
 | **Dados oficiais não são digitados**: razão social, CNAE, porte, endereço e coordenadas vêm da Receita e do CEP | `AuthService` + `ConsultaService` |
 | **Só CNPJ ativo** pode se cadastrar | situação cadastral na Receita |
 | **Cardápio de cargos fechado**: Aprendiz, Estagiário, Trainee, Assistente, Analista, Coordenador, Gerente, Diretor, CEO | `enum` no banco, na API e no frontend |
+| **Templates do cardápio**: ao escolher o cargo, a vaga carrega as **responsabilidades** (a empresa marca e desmarca, sem texto livre) e uma **faixa salarial de referência** (editável dentro de uma folga) | `CatalogoCargos`, `GET /api/cardapio/cargos`, [veja abaixo](#templates-de-cargo-responsabilidades-e-faixa-salarial) |
 | **Matriz de Complexidade**: MEI/ME/EPP que abrem "Diretor" ou "CEO" são exibidas à ONG como *Coordenador/Gerente* | `NivelCargo.tituloExibicaoPara` |
 | **Jovem Aprendiz**: só candidatos de 18 a 24 anos | *trigger* no banco, entidade `Match` e consulta de match |
 | **Match explicável** por território, modelo, setor, formação, habilidades, regime e prioridade (vagas afirmativas) | `MatchService` + `MatchScoreCalculator` (veja [Matching e filtros](#matching-e-filtros)) |
@@ -157,6 +158,17 @@ O cadastro **não aceita** razão social, CNAE, porte, endereço nem coordenadas
 
 **Privacidade (LGPD):** para as fontes externas só trafegam **CNPJ, CEP e nomes de rua/cidade** (dados públicos). Nenhum nome, e-mail ou dado de candidato é enviado. A resposta da Receita inclui o quadro societário (nomes de pessoas físicas): ele **nunca é lido, guardado nem exposto**. As rotas `/api/consulta/**` são públicas (o cadastro ainda não tem conta), por isso têm rate limit próprio e só devolvem dados públicos.
 
+## Templates de cargo: responsabilidades e faixa salarial
+
+Cada cargo do cardápio tem um template em `domain/CatalogoCargos.java` (e a cópia reduzida usada no protótipo `/demo`). `GET /api/cardapio/cargos` devolve, por cargo, as responsabilidades sugeridas, a **faixa de referência** (R$/mês) e os **limites aceitos**.
+
+- **Responsabilidades:** a empresa escolhe entre as do cargo (sem texto livre). Fora do template, a API recusa (`422`); lista vazia = todas.
+- **Faixa salarial (opcional):** os dois valores juntos (mínimo ≤ máximo), dentro de uma folga em torno da referência (**metade do piso até o dobro do teto**). Serve de trava contra erro de digitação (um zero a mais). Sem faixa, a vaga mostra "não informada".
+- **Visão da ONG:** `GET /api/ongs/{id}/matches` traz `vaga: { responsabilidades, salarioMin, salarioMax }`. Numa vaga **rebaixada** pela Matriz de Complexidade (Diretor/CEO de MEI/ME/EPP), a ONG vê o template e o **teto de Gerente**, nunca o de Diretor/CEO, para não expor a remuneração real da empresa.
+- **Banco:** migration `V8` (`vagas.responsabilidades`, `salario_min`, `salario_max`, com `CHECK` de coerência).
+
+> **Atenção:** as faixas são **referências de mercado para PMEs**, não uma tabela oficial. Revise-as com a área de RH ou uma pesquisa salarial antes de usar em produção e atualize num lugar só (`CatalogoCargos`). Analista é um único nível; a divisão em Júnior/Pleno/Sênior ainda não existe.
+
 ## Matching e filtros
 
 **Elegibilidade (regras duras, nunca pontuam):** ONG verificada · candidato não anonimizado · vaga aberta · dentro do raio (vaga remota ignora a distância) · Aprendiz de 18 a 24 anos · Estagiário com técnico/superior em andamento · não sugerido antes para a vaga · não contratado.
@@ -214,7 +226,7 @@ Critério que a vaga não exige vale o máximo. Dados antigos sem os novos campo
 | **Consentimento do candidato** | A ONG atesta, no cadastro, que o(a) assistido(a) assinou o termo (texto em `/termos#consentimento`). Ficam registrados versão, data e **qual usuário** atestou. |
 | **Acesso e portabilidade** | ONG: `GET /api/ongs/{id}/candidatos/{cid}/dados` (todos os dados + participações). Usuário: `GET /api/conta/dados` (sem hashes). |
 | **Eliminação** | ONG: `DELETE …/candidatos/{cid}` **anonimiza** (nome, nascimento, CEP, coordenadas e tags) e encerra pendências; contratações concluídas permanecem sem identificar a pessoa. Usuário: `DELETE /api/conta`. |
-| **Minimização** | A lista da ONG não traz CEP nem coordenadas; a ONG só vê o título (já traduzido) da vaga; a empresa só vê nome, score e andamento. |
+| **Minimização** | A lista da ONG não traz CEP nem coordenadas; a ONG só vê o título (já traduzido), as responsabilidades e a faixa salarial da vaga (em vaga rebaixada, os de Gerente); a empresa só vê nome, score e andamento. |
 | **Auditoria** | Cadastro, login, troca de senha, exportação, anonimização, verificação de ONG e mudanças do funil ficam em `auditoria` (admin: `GET /api/admin/auditoria`). **Nunca** guarda nomes nem e-mails. |
 
 Rotas novas: `POST /api/auth/{refresh,logout}`, `/api/auth/email/{verificar,reenviar}`, `/api/auth/senha/{esqueci,redefinir}`, `/api/conta/{dados,senha,sessoes/encerrar}` e `DELETE /api/conta`.
@@ -229,7 +241,7 @@ Todas as rotas exigem `Authorization: Bearer <jwt>`, exceto `/api/auth/**`. Erro
 | `GET /api/consulta/cnpj/{cnpj}` | público (rate limit próprio) | Pré-visualiza os dados públicos do CNPJ na Receita |
 | `GET /api/consulta/cep/{cep}` | público (rate limit próprio) | Endereço e coordenadas do CEP |
 | `POST /api/auth/login` | público | Devolve o JWT |
-| `GET /api/cardapio/cargos` | autenticado | Cardápio de cargos |
+| `GET /api/cardapio/cargos` | autenticado | Cardápio de cargos, com responsabilidades e faixa salarial de referência de cada um |
 | `POST /api/empresas/{id}/vagas` · `GET …/vagas` | empresa dona | Cria e lista vagas (informa o **CEP**; coordenadas são obtidas no servidor) |
 | `GET`/`PATCH /api/vagas/{id}[/status]` | empresa dona | Consulta e altera a vaga |
 | `POST /api/vagas/{id}/matches/sugestoes?raioKm=&limite=&modelo=&escolaridadeMin=&regime=&skills=` | empresa dona | Roda o motor de match (filtros opcionais) |

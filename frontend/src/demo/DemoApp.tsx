@@ -2,14 +2,16 @@
 
 import { AnimatePresence, m as motion } from "framer-motion";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
+import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
 import { Logo } from "@/components/Logo";
 import {
   Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Stat, StatusBadge, spring,
 } from "@/components/ui";
 import { ROTULO_MODELO, type ModeloTrabalho, type StatusMatch } from "@/lib/types";
 import {
-  EMPRESA, EXEMPLO_CANDIDATO, EXEMPLO_VAGA, GRUPOS, ONG, PASSOS, ROTULO_ESC, SKILLS_SUGERIDAS,
-  estadoInicial, sugerir, type Cand, type Estado, type MatchDemo, type Papel, type VagaDemo,
+  CARGOS, EMPRESA, EXEMPLO_CANDIDATO, EXEMPLO_VAGA, GRUPOS, ONG, PASSOS, ROTULO_ESC, SKILLS_SUGERIDAS,
+  cargoDe, estadoInicial, paraCargo, sugerir, visaoOng,
+  type Cand, type CodigoCargo, type Estado, type MatchDemo, type Papel, type VagaDemo,
 } from "./dados";
 import { ArrowRight, Check, Inbox, Lightbulb, Lock, MapPin, Sparkles } from "lucide-react";
 
@@ -305,6 +307,7 @@ function CandSheet({ aberto, onClose, onSalvar }: { aberto: boolean; onClose: ()
 /* ------------------------------------------------------------------ 6. ONG: funil */
 function OngFunil({ e, dispatch }: P) {
   const [aberto, setAberto] = useState<string>();
+  const [vagaAberta, setVagaAberta] = useState<string>();
   return (
     <section>
       <Titulo sub="Sugestões do motor de match. A ONG vê a nota completa e decide quem enviar.">Funil</Titulo>
@@ -314,20 +317,24 @@ function OngFunil({ e, dispatch }: P) {
         <ul className="space-y-3">
           {e.matches.map((m) => {
             const c = nomeCand(e, m.candId); if (!c) return null;
+            const vagaM = e.vagas.find((v) => v.id === m.vagaId);
+            const ong = vagaM ? visaoOng(vagaM) : undefined;
             return (
               <li key={m.id} className="glass rounded-[26px] p-4 sm:p-5">
                 <div className="flex flex-wrap items-center gap-4">
                   <ScoreRing score={m.score} size={52} />
                   <div className="min-w-0 flex-1 basis-40">
                     <p className="truncate text-lg font-semibold tracking-tight">{c.nome}</p>
-                    <p className="truncate text-sm text-mute">para {nomeVaga(e, m.vagaId)} · #{m.posicao} no ranking</p>
+                    <p className="truncate text-sm text-mute">para {ong?.titulo ?? nomeVaga(e, m.vagaId)}{ong ? ` · ${formatarFaixa(ong.salarioMin, ong.salarioMax)}` : ""} · #{m.posicao} no ranking</p>
                   </div>
                   <StatusBadge status={m.status} />
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="ghost" onClick={() => setAberto(aberto === m.id ? undefined : m.id)} aria-expanded={aberto === m.id}>Por quê?</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setVagaAberta(vagaAberta === m.id ? undefined : m.id)} aria-expanded={vagaAberta === m.id}>Sobre a vaga</Button>
                     {m.status === "SUGERIDO" && <Button size="sm" onClick={() => dispatch({ t: "status", matchId: m.id, status: "ENVIADO" })}>Enviar à empresa</Button>}
                   </div>
                 </div>
+                {vagaAberta === m.id && ong && <div className="mt-4"><DetalheVaga {...ong} /></div>}
                 <AnimatePresence initial={false}>{aberto === m.id && <Motivos m={m} comPrioridade />}</AnimatePresence>
               </li>
             );
@@ -387,7 +394,12 @@ function VagaCard({ e, dispatch, vaga }: P & { vaga: VagaDemo }) {
           <div className="mt-2 flex flex-wrap gap-1.5">
             {vaga.skills.map((s) => <span key={s} className="rounded-full bg-sun/50 px-2.5 py-1 text-xs font-semibold">{s}</span>)}
             {vaga.afirmativa && <span className="rounded-full bg-navy px-2.5 py-1 text-xs font-semibold text-cream">Vaga afirmativa</span>}
+            <span className="rounded-full bg-navy/[.07] px-2.5 py-1 text-xs font-semibold">{formatarFaixa(vaga.salarioMin, vaga.salarioMax)}</span>
           </div>
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer list-none font-semibold text-mute hover:text-navy">Responsabilidades ({vaga.responsabilidades.length})</summary>
+            <div className="mt-2"><DetalheVaga responsabilidades={vaga.responsabilidades} salarioMin={vaga.salarioMin} salarioMax={vaga.salarioMax} /></div>
+          </details>
         </div>
         <Button onClick={() => dispatch({ t: "buscar", vagaId: vaga.id })} disabled={ms.length > 0}>Buscar candidatos</Button>
       </div>
@@ -426,15 +438,46 @@ function VagaCard({ e, dispatch, vaga }: P & { vaga: VagaDemo }) {
 }
 
 function VagaSheet({ aberto, onClose, onSalvar }: { aberto: boolean; onClose: () => void; onSalvar: (v: Omit<VagaDemo, "id">) => void }) {
-  const vazio: Omit<VagaDemo, "id"> = { titulo: "", modelo: "PRESENCIAL", cep: "", escolaridadeMin: "", skills: [], afirmativa: false, grupos: [], justificativa: "" };
+  const vazio: Omit<VagaDemo, "id"> = { ...paraCargo("ASSISTENTE"), modelo: "PRESENCIAL", cep: "", escolaridadeMin: "", skills: [], afirmativa: false, grupos: [], justificativa: "" };
   const [f, setF] = useState(vazio);
   useEffect(() => { if (aberto) setF(vazio); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [aberto]);
   const justOk = !f.afirmativa || f.justificativa.trim().length >= 20;
+  const t = cargoDe(f.cargo);
+  const faixaOk = f.salarioMin > 0 && f.salarioMin <= f.salarioMax;
   return (
     <Sheet open={aberto} onClose={onClose} title="Publicar vaga">
-      <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); if (f.titulo.trim() && justOk) onSalvar(f); }}>
+      <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); if (faixaOk && justOk) onSalvar(f); }}>
         <Button type="button" variant="ghost" size="sm" onClick={() => setF({ ...EXEMPLO_VAGA })}><Sparkles className="h-4 w-4" aria-hidden /> Preencher exemplo</Button>
-        <Field label="Cargo" value={f.titulo} onChange={(x) => setF({ ...f, titulo: x.target.value })} required />
+        <Select label="Cargo (cardápio)" value={f.cargo} onChange={(x) => setF({ ...f, ...paraCargo(x.target.value as CodigoCargo) })}>
+          {CARGOS.map((c) => <option key={c.codigo} value={c.codigo}>{c.rotulo}</option>)}
+        </Select>
+        {(f.cargo === "DIRETOR" || f.cargo === "CEO") && (
+          <Notice kind="info">Pelo porte da sua empresa (ME), as ONGs verão esta vaga como “Coordenador/Gerente”.</Notice>
+        )}
+        <div className="space-y-4 rounded-2xl bg-navy/[.04] p-4">
+          <fieldset>
+            <legend className="mb-2 text-[13px] font-medium text-mute">Responsabilidades de {t.rotulo}</legend>
+            <ul className="space-y-2">
+              {t.responsabilidades.map((r) => {
+                const marcada = f.responsabilidades.includes(r);
+                return (
+                  <li key={r}>
+                    <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
+                      <input type="checkbox" checked={marcada} className="mt-0.5 h-5 w-5 shrink-0 accent-[#e78b48]"
+                        onChange={() => setF({ ...f, responsabilidades: marcada ? f.responsabilidades.filter((x) => x !== r) : t.responsabilidades.filter((x) => x === r || f.responsabilidades.includes(x)) })} />
+                      <span>{r}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Salário mínimo (R$/mês)" type="number" min={1} value={f.salarioMin} onChange={(x) => setF({ ...f, salarioMin: Number(x.target.value) })} />
+            <Field label="Salário máximo (R$/mês)" type="number" min={1} value={f.salarioMax} onChange={(x) => setF({ ...f, salarioMax: Number(x.target.value) })} />
+          </div>
+          <p className="text-xs leading-snug text-mute">Referência de mercado para {t.rotulo}: {formatarFaixa(t.salarioMin, t.salarioMax)}. Carregada do template ao escolher o cargo; você pode ajustar.</p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Modelo de trabalho" value={f.modelo} onChange={(x) => setF({ ...f, modelo: x.target.value as ModeloTrabalho })}>
             {Object.entries(ROTULO_MODELO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -461,7 +504,7 @@ function VagaSheet({ aberto, onClose, onSalvar }: { aberto: boolean; onClose: ()
             </div>
           )}
         </div>
-        <Button type="submit" className="w-full !py-3.5" disabled={!f.titulo.trim() || !justOk}>Publicar vaga</Button>
+        <Button type="submit" className="w-full !py-3.5" disabled={!faixaOk || !justOk}>Publicar vaga</Button>
       </form>
     </Sheet>
   );

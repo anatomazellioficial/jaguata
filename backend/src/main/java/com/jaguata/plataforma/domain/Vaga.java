@@ -103,6 +103,17 @@ public class Vaga {
     @Column(name = "justificativa_afirmativa", length = 500)
     private String justificativaAfirmativa;
 
+    /** Responsabilidades escolhidas no template do cargo, uma por linha. */
+    @Column(name = "responsabilidades", columnDefinition = "TEXT")
+    private String responsabilidades;
+
+    /** Faixa salarial mensal em reais (opcional; os dois juntos ou nenhum). */
+    @Column(name = "salario_min")
+    private Integer salarioMin;
+
+    @Column(name = "salario_max")
+    private Integer salarioMax;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -118,6 +129,20 @@ public class Vaga {
     @PreUpdate
     void onUpdate() {
         aplicarMatrizDeComplexidade();
+    }
+
+    public List<String> listaResponsabilidades() {
+        if (responsabilidades == null || responsabilidades.isBlank()) return List.of();
+        return List.of(responsabilidades.split("\n"));
+    }
+
+    public void definirResponsabilidades(List<String> itens) {
+        this.responsabilidades = itens == null || itens.isEmpty() ? null : String.join("\n", itens);
+    }
+
+    /** A vaga aparece à ONG rebaixada (Matriz de Complexidade): o título exibido difere do cargo escolhido. */
+    public boolean rebaixada() {
+        return nivelCargo != null && !nivelCargo.getRotulo().equals(tituloExibicao);
     }
 
     private void aplicarMatrizDeComplexidade() {

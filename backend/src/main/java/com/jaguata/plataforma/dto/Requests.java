@@ -116,7 +116,12 @@ public final class Requests {
             @Size(max = 15, message = "No máximo 15 habilidades") List<@NotBlank @Size(max = 80) String> skills,
             /** Vaga afirmativa: só aumenta a pontuação de quem pertence aos grupos; exige justificativa. */
             @Size(max = 7) Set<GrupoPrioritario> gruposPrioritarios,
-            @Size(max = 500) String justificativaAfirmativa) {
+            @Size(max = 500) String justificativaAfirmativa,
+            /** Itens do template do cargo; vazio = todos. Texto fora do template é recusado. */
+            @Size(max = 10) List<@NotBlank @Size(max = 200) String> responsabilidades,
+            /** Faixa salarial mensal (R$): os dois juntos ou nenhum. */
+            @Min(1) @Max(1_000_000) Integer salarioMin,
+            @Min(1) @Max(1_000_000) Integer salarioMax) {
     }
 
     public record SetoresRequest(@NotNull @Size(max = 15) Set<SetorAtuacao> setores) {

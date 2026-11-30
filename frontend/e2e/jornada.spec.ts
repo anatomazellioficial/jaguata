@@ -71,6 +71,32 @@ test("Empresa: vaga com requisitos, busca com filtros, ranking, Por quê?, ediç
   await page.getByRole("button", { name: /Nova vaga/ }).first().click();
   const dlg = page.getByRole("dialog", { name: "Nova vaga" });
   await dlg.getByLabel("CEP de atuação").fill("13015904");
+
+  // template do cargo: responsabilidades marcadas e faixa de referência já preenchida
+  await expect(dlg.getByText("Responsabilidades de Analista")).toBeVisible();
+  const itens = dlg.locator("fieldset", { hasText: "Responsabilidades de Analista" }).getByRole("checkbox");
+  await expect(itens).toHaveCount(4);
+  for (let i = 0; i < 4; i++) await expect(itens.nth(i)).toBeChecked();
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("3000");
+  await expect(dlg.getByLabel("Salário máximo (R$/mês)")).toHaveValue("7500");
+  await expect(dlg.getByText(/Referência de mercado para Analista/)).toBeVisible();
+  await dlg.getByText("Responsabilidades de Analista").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "e2e/telas/empresa-template-cargo.png" });
+  await itens.nth(3).uncheck();                                   // tira uma responsabilidade
+  await dlg.getByLabel("Salário mínimo (R$/mês)").fill("4000");
+  await dlg.getByLabel("Salário máximo (R$/mês)").fill("90000");  // erro de digitação: fora da folga
+  await dlg.getByRole("button", { name: "Publicar vaga" }).click();
+  await expect(dlg.getByRole("alert")).toContainText("faixa salarial");
+  await dlg.getByLabel("Salário máximo (R$/mês)").fill("6500");
+
+  // trocar o cargo recarrega o template (Diretor tem outra faixa)
+  await dlg.getByLabel("Cargo (cardápio)").selectOption({ label: "Diretor" });
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("15000");
+  await dlg.getByLabel("Cargo (cardápio)").selectOption({ label: "Analista" });
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("3000");
+  await dlg.getByLabel("Salário mínimo (R$/mês)").fill("4000");
+  await dlg.getByLabel("Salário máximo (R$/mês)").fill("6500");
+  await itens.nth(3).uncheck();
   await dlg.getByLabel("Escolaridade mínima").selectOption({ label: "Médio completo" });
   await dlg.getByLabel("Regime de contratação").selectOption({ label: "CLT" });
   await dlg.getByLabel("Habilidade").fill("Excel");
@@ -85,6 +111,10 @@ test("Empresa: vaga com requisitos, busca com filtros, ranking, Por quê?, ediç
   const card = page.locator("article").first();
   await expect(card.getByText("Vaga afirmativa")).toBeVisible();
   await expect(card.getByText("CLT", { exact: true })).toBeVisible();
+  await expect(card).toContainText(/4\.000\sa\sR\$\s6\.500/);   // o formatador usa espaço não separável após "R$"
+  await card.getByText(/^Responsabilidades \(3\)$/).click();            // só as 3 marcadas
+  await expect(card.getByRole("listitem").filter({ hasText: "Analisar dados e processos da área" })).toBeVisible();
+  await expect(card.getByText("Orientar assistentes e estagiários")).toHaveCount(0);
 
   // filtros + busca
   await card.getByRole("button", { name: "Filtros da busca" }).click();

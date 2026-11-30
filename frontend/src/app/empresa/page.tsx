@@ -3,6 +3,7 @@
 import { AnimatePresence, m as motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { CepField } from "@/components/Lookups";
+import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
 import { Shell } from "@/components/Shell";
 import {
   Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Skeleton, Stat, StatusBadge, spring,
@@ -159,11 +160,27 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
   const [grupos, setGrupos] = useState<string[]>(vaga?.gruposPrioritarios ?? []);
   const [justificativa, setJustificativa] = useState(vaga?.justificativaAfirmativa ?? "");
   const [quantidade, setQuantidade] = useState("1");
+  // template do cargo: responsabilidades (marca e desmarca, sem texto livre) e faixa salarial (opcional)
+  const [resp, setResp] = useState<string[]>(vaga?.responsabilidades ?? []);
+  const [salMin, setSalMin] = useState(vaga?.salarioMin != null ? String(vaga.salarioMin) : "");
+  const [salMax, setSalMax] = useState(vaga?.salarioMax != null ? String(vaga.salarioMax) : "");
   const [erro, setErro] = useState<string>();
   const [erros, setErros] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
+
+  // Ao escolher (ou trocar) o cargo, carrega o template: todas as responsabilidades marcadas e a faixa de referência.
+  // Na edição, o cargo original mantém o que foi salvo (sem faixa salva, a faixa continua em branco).
+  const cargoAtual = cargos.find((c) => c.codigo === f.nivelCargo);
+  useEffect(() => {
+    if (!cargoAtual) return;
+    const original = vaga && vaga.nivelCargo === cargoAtual.codigo;
+    setResp(original && vaga.responsabilidades.length > 0 ? vaga.responsabilidades : cargoAtual.responsabilidades);
+    setSalMin(original ? (vaga.salarioMin != null ? String(vaga.salarioMin) : "") : String(cargoAtual.salarioMin));
+    setSalMax(original ? (vaga.salarioMax != null ? String(vaga.salarioMax) : "") : String(cargoAtual.salarioMax));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cargoAtual?.codigo]);
 
   // Matriz de Complexidade: micro/pequena + cargo de alto escalão = rebaixado na visão da ONG
   const rebaixa = empresa.porteReceita !== "DEMAIS" && (f.nivelCargo === "DIRETOR" || f.nivelCargo === "CEO");
@@ -182,6 +199,8 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
       const corpo = {
         ...f, cepAtuacao: f.cepAtuacao.replace(/\D/g, ""),   // coordenadas são obtidas no servidor, pelo CEP
         escolaridadeMinima: f.escolaridadeMinima || null, regime: f.regime || null, skills,
+        responsabilidades: resp,
+        salarioMin: salMin.trim() ? Number(salMin) : null, salarioMax: salMax.trim() ? Number(salMax) : null,
         gruposPrioritarios: afirmativa ? grupos : [],
         justificativaAfirmativa: afirmativa ? justificativa : null,
       };
@@ -216,6 +235,38 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
           </motion.div>
         )}
       </AnimatePresence>
+      {cargoAtual && (
+        <div className="space-y-4 rounded-2xl bg-navy/[.04] p-4">
+          <fieldset>
+            <legend className="mb-2 text-[13px] font-medium text-mute">Responsabilidades de {cargoAtual.rotulo}</legend>
+            <ul className="space-y-2">
+              {cargoAtual.responsabilidades.map((r) => {
+                const marcada = resp.includes(r);
+                return (
+                  <li key={r}>
+                    <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
+                      <input type="checkbox" checked={marcada} className="mt-0.5 h-5 w-5 shrink-0 accent-[#e78b48]"
+                        onChange={() => setResp((s) => (marcada ? s.filter((x) => x !== r) : cargoAtual.responsabilidades.filter((x) => x === r || s.includes(x))))} />
+                      <span>{r}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            {resp.length === 0 && <p className="mt-2 text-xs text-mute">Sem nenhuma marcada, a vaga usa todas as responsabilidades do cargo.</p>}
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Salário mínimo (R$/mês)" type="number" inputMode="numeric" min={1} value={salMin}
+              onChange={(e) => setSalMin(e.target.value)} error={erros.salarioMin} />
+            <Field label="Salário máximo (R$/mês)" type="number" inputMode="numeric" min={1} value={salMax}
+              onChange={(e) => setSalMax(e.target.value)} error={erros.salarioMax} />
+          </div>
+          <p className="text-xs leading-snug text-mute">
+            Referência de mercado para {cargoAtual.rotulo}: {formatarFaixa(cargoAtual.salarioMin, cargoAtual.salarioMax)}.
+            Aceitamos de {formatarFaixa(cargoAtual.limiteMin, cargoAtual.limiteMax)}. Deixe os dois em branco para não informar.
+          </p>
+        </div>
+      )}
       <Select label="Vínculo" value={f.tipoContrato} onChange={set("tipoContrato")}>
         {Object.entries(ROTULO_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </Select>
@@ -252,7 +303,7 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
         <div className="flex flex-wrap gap-2">
           {skills.map((t) => (
             <button key={t} type="button" onClick={() => setSkills((s) => s.filter((x) => x !== t))} title="Remover" aria-label={`Remover ${t}`}
-              className="rounded-full bg-sun/50 px-3 py-1 text-xs font-semibold hover:bg-brick/10 hover:text-brick">{t} <X className="h-3 w-3" aria-hidden /></button>
+              className="inline-flex items-center gap-1.5 rounded-full bg-sun/50 px-3 py-1 text-xs font-semibold hover:bg-brick/10 hover:text-brick">{t} <X className="h-3 w-3" aria-hidden /></button>
           ))}
         </div>
       </fieldset>
@@ -367,9 +418,18 @@ function VagaCard({ vaga, index, versao, onEditar, onExcluida, onAtualizar }: {
             {vaga.escolaridadeMinima && <span className="rounded-full bg-navy/[.06] px-3 py-1">{cat?.escolaridades.find((o) => o.codigo === vaga.escolaridadeMinima)?.rotulo ?? vaga.escolaridadeMinima}+</span>}
             {vaga.regime && <span className="rounded-full bg-navy/[.06] px-3 py-1">{vaga.regime}</span>}
             {vaga.gruposPrioritarios.length > 0 && <span className="rounded-full bg-sun/60 px-3 py-1">Vaga afirmativa</span>}
+            {formatarFaixa(vaga.salarioMin, vaga.salarioMax) && <span className="rounded-full bg-navy/[.06] px-3 py-1">{formatarFaixa(vaga.salarioMin, vaga.salarioMax)}</span>}
           </div>
+          {vaga.responsabilidades.length > 0 && (
+            <details className="group mt-3 text-sm">
+              <summary className="cursor-pointer list-none font-semibold text-mute hover:text-navy">
+                Responsabilidades ({vaga.responsabilidades.length})
+              </summary>
+              <div className="mt-2"><DetalheVaga responsabilidades={vaga.responsabilidades} salarioMin={vaga.salarioMin} salarioMax={vaga.salarioMax} /></div>
+            </details>
+          )}
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${vaga.status === "ABERTA" ? "bg-sun/50" : "bg-navy/[.06] text-mute"}`}>
+        <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${vaga.status === "ABERTA" ? "bg-sun/50" : "bg-navy/[.06] text-mute"}`}>
           {vaga.status === "ABERTA" ? "● Aberta" : vaga.status.charAt(0) + vaga.status.slice(1).toLowerCase()}
         </span>
       </div>

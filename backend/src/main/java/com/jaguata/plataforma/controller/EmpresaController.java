@@ -52,7 +52,8 @@ public class EmpresaController {
         Localizacao loc = consulta.cep(req.cepAtuacao());   // coordenadas vêm do CEP, nunca do cliente
         return VagaResponse.from(vagas.criar(id, new CriarVagaCommand(req.nivelCargo(), req.tipoContrato(),
                 req.modeloTrabalho(), loc.cep(), loc.lat(), loc.lng(), req.escolaridadeMinima(), req.regime(),
-                req.skills(), req.gruposPrioritarios(), req.justificativaAfirmativa())));
+                req.skills(), req.gruposPrioritarios(), req.justificativaAfirmativa(), req.responsabilidades(),
+                req.salarioMin(), req.salarioMax())));
     }
 
     /** Cria várias vagas iguais de uma vez (até 20); cada uma tem o seu próprio funil. */
@@ -66,7 +67,8 @@ public class EmpresaController {
         for (int i = 0; i < req.quantidade(); i++) {
             criadas.add(VagaResponse.from(vagas.criar(id, new CriarVagaCommand(v.nivelCargo(), v.tipoContrato(),
                     v.modeloTrabalho(), loc.cep(), loc.lat(), loc.lng(), v.escolaridadeMinima(), v.regime(),
-                    v.skills(), v.gruposPrioritarios(), v.justificativaAfirmativa()))));
+                    v.skills(), v.gruposPrioritarios(), v.justificativaAfirmativa(), v.responsabilidades(),
+                    v.salarioMin(), v.salarioMax()))));
         }
         return criadas;
     }

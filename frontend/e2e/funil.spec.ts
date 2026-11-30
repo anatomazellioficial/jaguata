@@ -50,6 +50,10 @@ test("Funil completo: ONG envia, empresa entrevista e contrata; e-mails e impact
   await entrar(page, emailOng);
   await expect(page.getByText(nomeCandidato)).toBeVisible();
   const linha = page.locator("li", { hasText: nomeCandidato });
+  // a ONG vê as responsabilidades do cargo (e a faixa, quando a empresa informou)
+  await linha.getByRole("button", { name: "Sobre a vaga" }).click();
+  await expect(linha.getByText("Responsabilidades", { exact: true })).toBeVisible();
+  await expect(linha.getByText("Faixa salarial não informada")).toBeVisible();
   await linha.getByRole("button", { name: "Enviar à empresa" }).click();
   await expect(page.getByText(nomeCandidato)).toHaveCount(0);            // saiu da etapa "Sugerido"
   await page.getByRole("tab", { name: "Enviado" }).click();
