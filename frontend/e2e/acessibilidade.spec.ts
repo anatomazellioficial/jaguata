@@ -112,6 +112,17 @@ for (const vp of [{ nome: "desktop", w: 1280, h: 900 }, { nome: "celular", w: 37
       await page.getByRole("tab", { name: "Funil" }).click();
       await page.getByRole("button", { name: "Por quê?" }).first().click();
       await varrer(page, "/demo (funil)", vp.nome);
+
+      // chancela: formulário aberto e, depois de enviar, o texto exibido
+      await page.getByRole("button", { name: "Enviar à empresa" }).first().click();
+      const dlg = page.getByRole("dialog", { name: "Chancela da ONG" });
+      await dlg.getByLabel("Referência técnica").fill("Fez o curso de atendimento e operou caixa por dois anos.");
+      await dlg.getByLabel("Referência comportamental").fill("Pontual, trabalha bem em equipe e aceita feedback.");
+      await varrer(page, "/demo (chancela, formulário)", vp.nome);
+      await dlg.getByRole("button", { name: "Enviar à empresa" }).click();
+      await page.getByRole("button", { name: "Chancela", exact: true }).first().click();
+      await page.getByText("Referência comportamental").waitFor();
+      await varrer(page, "/demo (chancela, texto)", vp.nome);
     });
 
     test("ONG logada", async ({ page }) => {

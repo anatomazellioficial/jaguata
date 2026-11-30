@@ -151,7 +151,7 @@ class NovosRecursosTest {
         assertEquals(0, emails.quantos(ong.email(), "Novas sugestões"), "com resumo diário, nada é enviado na hora");
         String match = matchDe(corpo(call(HttpMethod.GET, "/api/ongs/" + ong.id() + "/matches", null, ong.token())
                 .andExpect(status().isOk())), "Resumo Pref A");
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", ong.token()).andExpect(status().isOk());
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token()).andExpect(status().isOk());
         assertEquals(0, emails.quantos(emp.email(), "enviou um candidato"), "tipo desligado: sem aviso");
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENTREVISTA\"}", emp.token()).andExpect(status().isOk());
         assertEquals(0, emails.quantos(ong.email(), "entrevista"), "resumo diário: segura o aviso de entrevista");
@@ -180,7 +180,7 @@ class NovosRecursosTest {
         JsonNode ms = sugerir(emp, v, null);
         String match = matchDe(corpo(call(HttpMethod.GET, "/api/ongs/" + ong.id() + "/matches", null, ong.token())
                 .andExpect(status().isOk())), "Excluir Contratado");
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", ong.token()).andExpect(status().isOk());
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token()).andExpect(status().isOk());
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENTREVISTA\"}", emp.token()).andExpect(status().isOk());
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"CONTRATADO\"}", emp.token()).andExpect(status().isOk());
 
@@ -237,7 +237,7 @@ class NovosRecursosTest {
         sugerir(emp, v, null);
         String match = matchDe(corpo(call(HttpMethod.GET, "/api/ongs/" + ong.id() + "/matches", null, ong.token())
                 .andExpect(status().isOk())), "Impacto A");
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", ong.token()).andExpect(status().isOk());
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token()).andExpect(status().isOk());
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENTREVISTA\"}", emp.token()).andExpect(status().isOk());
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"CONTRATADO\"}", emp.token()).andExpect(status().isOk());
 

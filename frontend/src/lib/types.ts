@@ -23,6 +23,8 @@ export interface Vaga {
   /** Escolhidas no template do cargo; faixa salarial mensal (R$), opcional. */
   responsabilidades: string[]; salarioMin: number | null; salarioMax: number | null;
 }
+/** Referência da ONG sobre o candidato, escrita no envio à empresa (a ONG autora só vem na visão da empresa). */
+export interface Chancela { ong?: string; tecnica: string; comportamental: string; em: string }
 /** O que a ONG vê da vaga (em vaga rebaixada pela Matriz de Complexidade, o template e o teto de Gerente). */
 export interface DetalheVagaOng { responsabilidades: string[]; salarioMin: number | null; salarioMax: number | null }
 /** Um critério do score: quanto valeu, de quanto, e uma nota curta (nunca revela atributos sensíveis). */
@@ -39,6 +41,8 @@ export interface Match {
   matchScore?: number; posicao?: number | null;
   /** Visão da ONG sobre a vaga (responsabilidades e faixa salarial). */
   vaga?: DetalheVagaOng;
+  /** Chancela da ONG; nula antes do envio (e em envios anteriores ao recurso). */
+  chancela?: Chancela | null;
 }
 export interface AdminOng {
   id: string; cnpj: string; razaoSocial: string; cnaePrincipal: string;

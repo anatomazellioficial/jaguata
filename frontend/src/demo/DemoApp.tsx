@@ -3,6 +3,7 @@
 import { AnimatePresence, m as motion } from "framer-motion";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
+import { CartaoChancela, FormChancela } from "@/components/Chancela";
 import { Logo } from "@/components/Logo";
 import {
   Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Stat, StatusBadge, spring,
@@ -19,7 +20,7 @@ import { ArrowRight, Check, Inbox, Lightbulb, Lock, MapPin, Sparkles } from "luc
 type Acao =
   | { t: "reiniciar" } | { t: "consulta" } | { t: "verificar"; ok: boolean } | { t: "impacto" }
   | { t: "cand"; c: Omit<Cand, "id"> } | { t: "vaga"; v: Omit<VagaDemo, "id"> }
-  | { t: "buscar"; vagaId: string } | { t: "status"; matchId: string; status: StatusMatch };
+  | { t: "buscar"; vagaId: string } | { t: "status"; matchId: string; status: StatusMatch; chancela?: MatchDemo["chancela"] };
 
 function reduzir(e: Estado, a: Acao): Estado {
   switch (a.t) {
@@ -33,7 +34,7 @@ function reduzir(e: Estado, a: Acao): Estado {
       const vaga = e.vagas.find((v) => v.id === a.vagaId);
       return vaga ? { ...e, matches: [...e.matches, ...sugerir(e, vaga)] } : e;
     }
-    case "status": return { ...e, matches: e.matches.map((m) => (m.id === a.matchId ? { ...m, status: a.status } : m)) };
+    case "status": return { ...e, matches: e.matches.map((m) => (m.id === a.matchId ? { ...m, status: a.status, chancela: a.chancela ?? m.chancela } : m)) };
   }
 }
 
@@ -308,6 +309,8 @@ function CandSheet({ aberto, onClose, onSalvar }: { aberto: boolean; onClose: ()
 function OngFunil({ e, dispatch }: P) {
   const [aberto, setAberto] = useState<string>();
   const [vagaAberta, setVagaAberta] = useState<string>();
+  const [chancelaAberta, setChancelaAberta] = useState<string>();
+  const [chancelando, setChancelando] = useState<MatchDemo>();
   return (
     <section>
       <Titulo sub="Sugestões do motor de match. A ONG vê a nota completa e decide quem enviar.">Funil</Titulo>
@@ -331,10 +334,12 @@ function OngFunil({ e, dispatch }: P) {
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="ghost" onClick={() => setAberto(aberto === m.id ? undefined : m.id)} aria-expanded={aberto === m.id}>Por quê?</Button>
                     <Button size="sm" variant="ghost" onClick={() => setVagaAberta(vagaAberta === m.id ? undefined : m.id)} aria-expanded={vagaAberta === m.id}>Sobre a vaga</Button>
-                    {m.status === "SUGERIDO" && <Button size="sm" onClick={() => dispatch({ t: "status", matchId: m.id, status: "ENVIADO" })}>Enviar à empresa</Button>}
+                    {m.chancela && <Button size="sm" variant="ghost" aria-expanded={chancelaAberta === m.id} onClick={() => setChancelaAberta(chancelaAberta === m.id ? undefined : m.id)}>Chancela</Button>}
+                    {m.status === "SUGERIDO" && <Button size="sm" onClick={() => setChancelando(m)}>Enviar à empresa</Button>}
                   </div>
                 </div>
                 {vagaAberta === m.id && ong && <div className="mt-4"><DetalheVaga {...ong} /></div>}
+                {chancelaAberta === m.id && m.chancela && <div className="mt-4"><CartaoChancela chancela={{ ong: ONG.razao, ...m.chancela, em: "" }} /></div>}
                 <AnimatePresence initial={false}>{aberto === m.id && <Motivos m={m} comPrioridade />}</AnimatePresence>
               </li>
             );
@@ -342,6 +347,16 @@ function OngFunil({ e, dispatch }: P) {
         </ul>
       )}
       <Dica>A ONG é a única a ver a nota e o critério “Vaga afirmativa”, porque conhece as autodeclarações dos seus assistidos.</Dica>
+      <Sheet open={!!chancelando} onClose={() => setChancelando(undefined)} title="Chancela da ONG">
+        {chancelando && (
+          <FormChancela key={chancelando.id} candidato={nomeCand(e, chancelando.candId)?.nome ?? ""}
+            vaga={visaoOng(e.vagas.find((v) => v.id === chancelando.vagaId)!).titulo}
+            onEnviar={(tecnica, comportamental) => {
+              dispatch({ t: "status", matchId: chancelando.id, status: "ENVIADO", chancela: { tecnica, comportamental } });
+              setChancelando(undefined);
+            }} />
+        )}
+      </Sheet>
     </section>
   );
 }
@@ -385,6 +400,7 @@ function VagaCard({ e, dispatch, vaga }: P & { vaga: VagaDemo }) {
   const [aberto, setAberto] = useState<string>();
   const ms = e.matches.filter((m) => m.vagaId === vaga.id).sort((a, b) => a.posicao - b.posicao);
   const set = (m: MatchDemo, status: StatusMatch) => dispatch({ t: "status", matchId: m.id, status });
+  const [chancelaAberta, setChancelaAberta] = useState<string>();
   return (
     <li className="glass rounded-[28px] p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -420,12 +436,14 @@ function VagaCard({ e, dispatch, vaga }: P & { vaga: VagaDemo }) {
                   <StatusBadge status={m.status} />
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="ghost" aria-expanded={aberto === m.id} onClick={() => setAberto(aberto === m.id ? undefined : m.id)}>Por quê?</Button>
+                    {m.chancela && <Button size="sm" variant="ghost" aria-expanded={chancelaAberta === m.id} onClick={() => setChancelaAberta(chancelaAberta === m.id ? undefined : m.id)}>Chancela</Button>}
                     {m.status === "ENVIADO" && <Button size="sm" onClick={() => set(m, "ENTREVISTA")}>Chamar para entrevista</Button>}
                     {m.status === "ENTREVISTA" && <Button size="sm" variant="dark" onClick={() => set(m, "CONTRATADO")}>Contratar</Button>}
                     {(m.status === "ENVIADO" || m.status === "ENTREVISTA") && <Button size="sm" variant="danger" onClick={() => set(m, "RECUSADO")}>Recusar</Button>}
                   </div>
                 </div>
                 {m.status === "SUGERIDO" && <p className="mt-2 pl-1 text-xs text-mute">Aguardando a ONG enviar este candidato (passo 6).</p>}
+                {chancelaAberta === m.id && m.chancela && <div className="mt-3"><CartaoChancela chancela={{ ong: ONG.razao, ...m.chancela, em: "" }} /></div>}
                 <AnimatePresence initial={false}>{aberto === m.id && <Motivos m={m} comPrioridade={false} />}</AnimatePresence>
               </li>
             );

@@ -3,6 +3,7 @@
 import { AnimatePresence, m as motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
+import { CartaoChancela, FormChancela } from "@/components/Chancela";
 import { CepField } from "@/components/Lookups";
 import { Shell } from "@/components/Shell";
 import { Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Skeleton, StatusBadge, spring } from "@/components/ui";
@@ -71,6 +72,10 @@ function Fila({ ongId, novoCadastro }: { ongId: string; novoCadastro: number }) 
   const [aba, setAba] = useState<StatusMatch>("SUGERIDO");
   const [matches, setMatches] = useState<Match[]>();
   const [vagaAberta, setVagaAberta] = useState<string>();
+  const [chancelaAberta, setChancelaAberta] = useState<string>();
+  const [chancelando, setChancelando] = useState<Match>();      // envio em andamento: pede a chancela
+  const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState<string>();
   const [erro, setErro] = useState<string>();
 
   const carregar = useCallback(async () => {
@@ -79,7 +84,19 @@ function Fila({ ongId, novoCadastro }: { ongId: string; novoCadastro: number }) 
 
   useEffect(() => { setMatches(undefined); carregar().catch((e) => setErro(msg(e))); }, [carregar, novoCadastro]);
 
-  async function mover(id: string, status: "ENVIADO" | "RECUSADO") {
+  async function enviarComChancela(tecnica: string, comportamental: string) {
+    if (!chancelando) return;
+    setEnviando(true); setErroEnvio(undefined);
+    try {
+      await api(`matches/${chancelando.id}/status`, {
+        method: "PATCH", body: { status: "ENVIADO", chancelaTecnica: tecnica, chancelaComportamental: comportamental },
+      });
+      setChancelando(undefined);
+      await carregar();
+    } catch (e) { setErroEnvio(msg(e)); } finally { setEnviando(false); }
+  }
+
+  async function mover(id: string, status: "RECUSADO") {
     setErro(undefined);
     try { await api(`matches/${id}/status`, { method: "PATCH", body: { status } }); await carregar(); }
     catch (e) { setErro(msg(e)); }
@@ -123,20 +140,34 @@ function Fila({ ongId, novoCadastro }: { ongId: string; novoCadastro: number }) 
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={m.status} />
                 {m.status === "SUGERIDO" && <>
-                  <Button size="sm" onClick={() => mover(m.id, "ENVIADO")}>Enviar à empresa</Button>
+                  <Button size="sm" onClick={() => { setErroEnvio(undefined); setChancelando(m); }}>Enviar à empresa</Button>
                   <Button size="sm" variant="danger" onClick={() => mover(m.id, "RECUSADO")}>Descartar</Button>
                 </>}
                 {m.status === "ENVIADO" && <Button size="sm" variant="danger" onClick={() => mover(m.id, "RECUSADO")}>Retirar</Button>}
+                {m.chancela && (
+                  <Button size="sm" variant="ghost" aria-expanded={chancelaAberta === m.id}
+                    onClick={() => setChancelaAberta(chancelaAberta === m.id ? undefined : m.id)}>Chancela</Button>
+                )}
                 <Button size="sm" variant="ghost" aria-expanded={vagaAberta === m.id}
                   onClick={() => setVagaAberta(vagaAberta === m.id ? undefined : m.id)}>Sobre a vaga</Button>
               </div>
               {vagaAberta === m.id && m.vaga && (
                 <div className="basis-full"><DetalheVaga {...m.vaga} /></div>
               )}
+              {chancelaAberta === m.id && m.chancela && (
+                <div className="basis-full"><CartaoChancela chancela={m.chancela} /></div>
+              )}
             </motion.li>
           ))}
         </AnimatePresence>
       </ul>
+
+      <Sheet open={!!chancelando} onClose={() => setChancelando(undefined)} title="Chancela da ONG">
+        {chancelando && (
+          <FormChancela key={chancelando.id} candidato={chancelando.candidatoNome} vaga={chancelando.tituloVaga}
+            enviando={enviando} erro={erroEnvio} onEnviar={enviarComChancela} />
+        )}
+      </Sheet>
     </section>
   );
 }

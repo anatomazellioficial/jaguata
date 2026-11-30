@@ -261,9 +261,36 @@ public class MatchService {
         return matches.findByOngIdAndStatus(ongId, status);
     }
 
-    /** Avança o funil respeitando as transições válidas. */
+    public static final int MIN_CHANCELA = 20;
+    public static final int MAX_CHANCELA = 600;
+
+    /** Referência da ONG sobre a pessoa: o que observou do lado técnico e do comportamental. */
+    public record Chancela(String tecnica, String comportamental) {
+    }
+
+    /** Avança o funil respeitando as transições válidas (o envio à empresa exige chancela: veja a outra versão). */
     @Transactional
     public Match avancar(UUID matchId, StatusMatch destino) {
+        return avancar(matchId, destino, null);
+    }
+
+    /** Ambas as partes da chancela são obrigatórias, com tamanho mínimo e máximo (sem texto em branco). */
+    static Chancela validarChancela(Chancela c) {
+        String t = c == null || c.tecnica() == null ? "" : c.tecnica().trim();
+        String p = c == null || c.comportamental() == null ? "" : c.comportamental().trim();
+        if (t.length() < MIN_CHANCELA || p.length() < MIN_CHANCELA) {
+            throw new RegraNegocioException("Para enviar o candidato, escreva a chancela da ONG: a referência técnica e a "
+                    + "comportamental, com pelo menos " + MIN_CHANCELA + " caracteres cada.");
+        }
+        if (t.length() > MAX_CHANCELA || p.length() > MAX_CHANCELA) {
+            throw new RegraNegocioException("Cada parte da chancela pode ter no máximo " + MAX_CHANCELA + " caracteres.");
+        }
+        return new Chancela(t, p);
+    }
+
+    /** Avança o funil. No envio (SUGERIDO -> ENVIADO) a chancela é obrigatória e fica registrada. */
+    @Transactional
+    public Match avancar(UUID matchId, StatusMatch destino, Chancela chancela) {
         Match m = matches.findDetalhadoById(matchId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Match", matchId));
         if (!m.getStatus().podeTransitarPara(destino)) {
@@ -293,9 +320,13 @@ public class MatchService {
             return m;
         }
 
+        Chancela ok = destino == StatusMatch.ENVIADO ? validarChancela(chancela) : null;   // antes de mudar qualquer coisa
         m.setStatus(destino);
         auditoria.registrarComoAtual("MATCH_" + destino.name(), "match", m.getId(), null);
         if (destino == StatusMatch.ENVIADO) {
+            m.setChancelaTecnica(ok.tecnica());
+            m.setChancelaComportamental(ok.comportamental());
+            m.setChancelaEm(OffsetDateTime.now());
             notificacoes.candidatoEnviado(m.getVaga().getEmpresa().getId(), m.getVaga().getTituloExibicao());
         } else if (destino == StatusMatch.ENTREVISTA) {
             notificacoes.convocacao(m.getOng().getId(), m.getVaga().getTituloExibicao());

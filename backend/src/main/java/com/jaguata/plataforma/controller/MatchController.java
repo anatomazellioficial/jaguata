@@ -26,7 +26,8 @@ public class MatchController {
     @PatchMapping("/{id}/status")
     @PreAuthorize("@acesso.avancarMatch(#id, #req.status())")
     public Object avancar(@PathVariable UUID id, @Valid @RequestBody StatusMatchRequest req, Authentication auth) {
-        Match m = matches.avancar(id, req.status());
+        Match m = matches.avancar(id, req.status(),
+                new com.jaguata.plataforma.service.MatchService.Chancela(req.chancelaTecnica(), req.chancelaComportamental()));
         boolean empresa = auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_EMPRESA"));
         // a empresa nunca recebe a nota numérica (ver MatchEmpresaResponse)
         return empresa ? MatchEmpresaResponse.from(m, null) : MatchResponse.from(m);

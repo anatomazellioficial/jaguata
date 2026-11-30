@@ -33,6 +33,7 @@ Plataforma de *matchmaking* B2B que conecta **empresas** (foco em PMEs) a **ONGs
 | **Dados oficiais não são digitados**: razão social, CNAE, porte, endereço e coordenadas vêm da Receita e do CEP | `AuthService` + `ConsultaService` |
 | **Só CNPJ ativo** pode se cadastrar | situação cadastral na Receita |
 | **Cardápio de cargos fechado**: Aprendiz, Estagiário, Trainee, Assistente, Analista, Coordenador, Gerente, Diretor, CEO | `enum` no banco, na API e no frontend |
+| **Chancela da ONG**: ao enviar o candidato, a ONG escreve a **referência técnica e a comportamental** (obrigatórias); a empresa as lê com o nome da ONG | `MatchService.avancar`, [veja abaixo](#chancela-da-ong-referência-técnica-e-comportamental) |
 | **Templates do cardápio**: ao escolher o cargo, a vaga carrega as **responsabilidades** (a empresa marca e desmarca, sem texto livre) e uma **faixa salarial de referência** (editável dentro de uma folga) | `CatalogoCargos`, `GET /api/cardapio/cargos`, [veja abaixo](#templates-de-cargo-responsabilidades-e-faixa-salarial) |
 | **Matriz de Complexidade**: MEI/ME/EPP que abrem "Diretor" ou "CEO" são exibidas à ONG como *Coordenador/Gerente* | `NivelCargo.tituloExibicaoPara` |
 | **Jovem Aprendiz**: só candidatos de 18 a 24 anos | *trigger* no banco, entidade `Match` e consulta de match |
@@ -157,6 +158,15 @@ O cadastro **não aceita** razão social, CNAE, porte, endereço nem coordenadas
 - Pontos fora do território brasileiro ou (0,0) são descartados.
 
 **Privacidade (LGPD):** para as fontes externas só trafegam **CNPJ, CEP e nomes de rua/cidade** (dados públicos). Nenhum nome, e-mail ou dado de candidato é enviado. A resposta da Receita inclui o quadro societário (nomes de pessoas físicas): ele **nunca é lido, guardado nem exposto**. As rotas `/api/consulta/**` são públicas (o cadastro ainda não tem conta), por isso têm rate limit próprio e só devolvem dados públicos.
+
+## Chancela da ONG: referência técnica e comportamental
+
+O envio do candidato à empresa é um "pitch" de indicação chancelada: `PATCH /api/matches/{id}/status` com `status: ENVIADO` exige `chancelaTecnica` e `chancelaComportamental` (de **20 a 600 caracteres** cada, sem espaços nas pontas; sem isso, `422` e o candidato continua sugerido). Nos demais passos do funil o campo é ignorado, e a chancela não pode ser reescrita depois.
+
+- **Quem lê:** a empresa (`GET /api/vagas/{id}/matches` → `chancela: { ong, tecnica, comportamental, em }`) e a própria ONG (`GET /api/ongs/{id}/matches`). Antes do envio, e em envios anteriores a este recurso, o campo vem nulo.
+- **Privacidade:** o texto é livre, então a tela avisa para **não escrever dados sensíveis** (saúde ou deficiência, gênero, raça/cor, religião, antecedentes, endereço). Os e-mails de aviso continuam sem nome de candidato e **nunca** trazem a chancela; a auditoria registra o envio, não o texto.
+- **LGPD:** a chancela fala da pessoa, então **entra na exportação** dos dados do titular (`participacoes[].chancelaTecnica/chancelaComportamental`) e é **apagada na anonimização**.
+- **Banco:** migration `V9` (`matches.chancela_tecnica`, `chancela_comportamental`, `chancela_em`).
 
 ## Templates de cargo: responsabilidades e faixa salarial
 

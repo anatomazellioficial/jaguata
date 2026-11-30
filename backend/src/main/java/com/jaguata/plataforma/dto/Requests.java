@@ -130,6 +130,12 @@ public final class Requests {
     public record StatusVagaRequest(@NotNull StatusVaga status) {
     }
 
-    public record StatusMatchRequest(@NotNull StatusMatch status) {
+    /** No envio à empresa (ENVIADO), a ONG anexa a chancela: referência técnica e comportamental. */
+    public record StatusMatchRequest(@NotNull StatusMatch status,
+                                     @Size(max = 2000) String chancelaTecnica,
+                                     @Size(max = 2000) String chancelaComportamental) {
+        public StatusMatchRequest(StatusMatch status) {
+            this(status, null, null);
+        }
     }
 }

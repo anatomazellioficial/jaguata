@@ -167,7 +167,7 @@ public class CandidatoService {
         Candidato c = daOng(ongId, candidatoId);
         List<ParticipacaoResponse> participacoes = matches.findByCandidatoIdOrderByCreatedAtDesc(c.getId()).stream()
                 .map(m -> new ParticipacaoResponse(m.getVaga().getTituloExibicao(), m.getStatus(), m.getMatchScore(),
-                        m.getCreatedAt(), m.getUpdatedAt()))
+                        m.getCreatedAt(), m.getUpdatedAt(), m.getChancelaTecnica(), m.getChancelaComportamental()))
                 .toList();
         auditoria.registrarComoAtual("CANDIDATO_EXPORTADO", "candidato", c.getId(), null);
         return new CandidatoExportacaoResponse(c.getId(), c.getOng().getId(), c.getNomeCompleto(), c.getDataNascimento(),
@@ -197,6 +197,7 @@ public class CandidatoService {
         c.setConsentimentoUsuarioId(null);
         c.setAnonimizadoEm(OffsetDateTime.now());
         candidatos.saveAndFlush(c);
+        matches.limparChancelaDoCandidato(c.getId());   // o texto da chancela fala da pessoa
         matches.encerrarPendenciasDoCandidato(c.getId(),
                 List.of(StatusMatch.SUGERIDO, StatusMatch.ENVIADO, StatusMatch.ENTREVISTA), StatusMatch.RECUSADO,
                 OffsetDateTime.now());

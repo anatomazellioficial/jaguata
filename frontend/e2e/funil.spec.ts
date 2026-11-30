@@ -35,6 +35,9 @@ test.beforeAll(async ({ request }) => {
   }
 });
 
+const TEXTO_TECNICO = "Fez o curso de atendimento na ONG e operou caixa por dois anos.";
+const TEXTO_COMPORTAMENTAL = "Muito pontual, trabalha bem em equipe e aceita feedback.";
+
 test("Funil completo: ONG envia, empresa entrevista e contrata; e-mails e impacto", async ({ page, request }) => {
   const tEmp = await tokenApi(request, emailEmpresa);
   const rv = await request.post(`${API}/api/empresas/${empresaId}/vagas`, {
@@ -55,9 +58,26 @@ test("Funil completo: ONG envia, empresa entrevista e contrata; e-mails e impact
   await expect(linha.getByText("Responsabilidades", { exact: true })).toBeVisible();
   await expect(linha.getByText("Faixa salarial não informada")).toBeVisible();
   await linha.getByRole("button", { name: "Enviar à empresa" }).click();
+
+  // o envio exige a chancela da ONG: referência técnica e comportamental
+  const chancela = page.getByRole("dialog", { name: "Chancela da ONG" });
+  await expect(chancela.getByText("Não escreva dados sensíveis")).toBeVisible();
+  const enviar = chancela.getByRole("button", { name: "Enviar à empresa" });
+  await expect(enviar).toBeDisabled();
+  await chancela.getByLabel("Referência técnica").fill("curto");
+  await expect(chancela.getByText(/Escreva pelo menos 20 caracteres/)).toBeVisible();
+  await expect(enviar).toBeDisabled();
+  await chancela.getByLabel("Referência técnica").fill(TEXTO_TECNICO);
+  await chancela.getByLabel("Referência comportamental").fill(TEXTO_COMPORTAMENTAL);
+  await page.screenshot({ path: "e2e/telas/ong-chancela.png" });
+  await expect(enviar).toBeEnabled();
+  await enviar.click();
+  await expect(chancela).toBeHidden();
   await expect(page.getByText(nomeCandidato)).toHaveCount(0);            // saiu da etapa "Sugerido"
   await page.getByRole("tab", { name: "Enviado" }).click();
   await expect(page.getByText(nomeCandidato)).toBeVisible();
+  await page.locator("li", { hasText: nomeCandidato }).getByRole("button", { name: "Chancela" }).click();
+  await expect(page.getByText(TEXTO_TECNICO)).toBeVisible();              // a ONG relê o que escreveu
 
   // --- empresa: entrevista e contrata
   const ctx = await page.context().browser()!.newContext();
@@ -66,6 +86,12 @@ test("Funil completo: ONG envia, empresa entrevista e contrata; e-mails e impact
   const card = emp.locator("article").first();
   const cand = card.locator("li", { hasText: nomeCandidato });
   await expect(cand.getByText("Enviado")).toBeVisible();
+  // a empresa lê a chancela, com o nome da ONG que a escreveu
+  await cand.getByRole("button", { name: "Chancela" }).click();
+  await expect(cand.getByText(TEXTO_TECNICO)).toBeVisible();
+  await expect(cand.getByText(TEXTO_COMPORTAMENTAL)).toBeVisible();
+  await expect(cand.getByText(/^Chancela de /)).toBeVisible();
+  await emp.screenshot({ path: "e2e/telas/empresa-chancela.png" });
   await cand.getByRole("button", { name: "Entrevistar" }).click();
   await expect(cand.getByText("Entrevista", { exact: true })).toBeVisible();
   await cand.getByRole("button", { name: "Contratar" }).click();
@@ -79,6 +105,7 @@ test("Funil completo: ONG envia, empresa entrevista e contrata; e-mails e impact
   const con = await aguardarEmail(request, emailOng, "contratado");
   const env = await aguardarEmail(request, emailEmpresa, "enviou um candidato");
   for (const m of [sug, ent, con, env]) expect(m.texto).not.toContain("Joana");
+  for (const m of [sug, ent, con, env]) expect(m.texto).not.toContain("curso de atendimento");   // a chancela nunca vai por e-mail
 
   // --- relatórios de impacto
   await emp.getByRole("tab", { name: "Impacto" }).click();

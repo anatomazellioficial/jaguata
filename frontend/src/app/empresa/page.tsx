@@ -4,6 +4,7 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { CepField } from "@/components/Lookups";
 import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
+import { CartaoChancela } from "@/components/Chancela";
 import { Shell } from "@/components/Shell";
 import {
   Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Skeleton, Stat, StatusBadge, spring,
@@ -363,6 +364,7 @@ function VagaCard({ vaga, index, versao, onEditar, onExcluida, onAtualizar }: {
   const [fIdadeMax, setFIdadeMax] = useState("");
   const recursos = useRecursos();
   const [aberto, setAberto] = useState<string>();
+  const [chancelaAberta, setChancelaAberta] = useState<string>();
   const cat = useCatalogo();
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState<string>();
@@ -517,6 +519,11 @@ function VagaCard({ vaga, index, versao, onEditar, onExcluida, onAtualizar }: {
                       <button type="button" aria-expanded={aberto === m.id} onClick={() => setAberto(aberto === m.id ? undefined : m.id)}
                         className="text-xs font-semibold text-brick underline">Por quê?</button>
                     )}
+                    {m.chancela && (
+                      <button type="button" aria-expanded={chancelaAberta === m.id}
+                        onClick={() => setChancelaAberta(chancelaAberta === m.id ? undefined : m.id)}
+                        className="text-xs font-semibold text-brick underline">Chancela</button>
+                    )}
                   </div>
                 </div>
                 {m.posicao != null && (
@@ -533,6 +540,9 @@ function VagaCard({ vaga, index, versao, onEditar, onExcluida, onAtualizar }: {
                     <Button size="sm" variant="danger" onClick={() => mover(m.id, "RECUSADO")}>Recusar</Button>
                   )}
                 </div>
+                {chancelaAberta === m.id && m.chancela && (
+                  <div className="basis-full pl-[52px]"><CartaoChancela chancela={m.chancela} /></div>
+                )}
                 <AnimatePresence initial={false}>
                   {aberto === m.id && (
                     <motion.ul initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}

@@ -155,7 +155,7 @@ class RecursosTest {
 
         String match = matchDe(corpo(call(HttpMethod.GET, "/api/ongs/" + ong.id() + "/matches", null, ong.token())
                 .andExpect(status().isOk())), "Fulana Notificada");
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", ong.token()).andExpect(status().isOk());
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token()).andExpect(status().isOk());
         assertEquals(1, emails.quantos(emp.email(), "enviou um candidato"));
 
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENTREVISTA\"}", emp.token()).andExpect(status().isOk());
@@ -198,7 +198,7 @@ class RecursosTest {
         String v = vaga(emp, null);
         JsonNode lista = sugerir(emp, v);
         String match = matchDe(lista, "ExcluiVaga A");
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", ong.token()).andExpect(status().isOk());
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token()).andExpect(status().isOk());
 
         String corpoEdicao = """
                 {"nivelCargo":"ANALISTA","tipoContrato":"FIXO","modeloTrabalho":"PRESENCIAL","cepAtuacao":"%s"}

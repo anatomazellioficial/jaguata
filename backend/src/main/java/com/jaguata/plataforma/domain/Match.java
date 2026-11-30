@@ -58,6 +58,16 @@ public class Match {
     @Column(name = "score_detalhe", columnDefinition = "text")
     private String scoreDetalhe;
 
+    /** Chancela da ONG, escrita ao enviar o candidato: referência técnica e comportamental. */
+    @Column(name = "chancela_tecnica", columnDefinition = "text")
+    private String chancelaTecnica;
+
+    @Column(name = "chancela_comportamental", columnDefinition = "text")
+    private String chancelaComportamental;
+
+    @Column(name = "chancela_em")
+    private OffsetDateTime chancelaEm;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 

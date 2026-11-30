@@ -45,15 +45,25 @@ public final class Responses {
      * Visão da EMPRESA sobre um match: só a posição no ranking, sem nota numérica e sem o critério de prioridade.
      * Assim a empresa não consegue deduzir, pela diferença de pontos, quem pertence a um grupo de vaga afirmativa.
      */
+    /** Chancela da ONG: referência técnica e comportamental escrita no envio. */
+    public record ChancelaResponse(String ong, String tecnica, String comportamental, java.time.OffsetDateTime em) {
+        /** Nulo quando não há texto (envios antigos, candidato ainda sugerido ou anonimizado). */
+        public static ChancelaResponse de(Match m) {
+            if (m.getChancelaEm() == null || m.getChancelaTecnica() == null) return null;
+            return new ChancelaResponse(m.getOng().getRazaoSocial(), m.getChancelaTecnica(),
+                    m.getChancelaComportamental(), m.getChancelaEm());
+        }
+    }
+
     public record MatchEmpresaResponse(UUID id, UUID vagaId, String tituloVaga, UUID candidatoId,
                                        String candidatoNome, UUID ongId, Integer posicao, StatusMatch status,
-                                       List<com.jaguata.plataforma.service.Motivo> motivos) {
+                                       List<com.jaguata.plataforma.service.Motivo> motivos, ChancelaResponse chancela) {
         public static MatchEmpresaResponse from(Match m, Integer posicao) {
             List<com.jaguata.plataforma.service.Motivo> visiveis = MatchResponse.motivos(m.getScoreDetalhe()).stream()
                     .filter(x -> !"PRIORIDADE".equals(x.criterio())).toList();
             return new MatchEmpresaResponse(m.getId(), m.getVaga().getId(), m.getVaga().getTituloExibicao(),
                     m.getCandidato().getId(), m.getCandidato().getNomeCompleto(), m.getOng().getId(), posicao,
-                    m.getStatus(), visiveis);
+                    m.getStatus(), visiveis, ChancelaResponse.de(m));
         }
     }
 
@@ -76,13 +86,15 @@ public final class Responses {
     /** @param motivos por que o candidato pontuou assim (sem gênero, raça/cor, tags ou nome de grupo). */
     public record MatchResponse(UUID id, UUID vagaId, String tituloVaga, UUID candidatoId,
                                 String candidatoNome, UUID ongId, BigDecimal matchScore, StatusMatch status,
-                                List<com.jaguata.plataforma.service.Motivo> motivos, DetalheVagaOng vaga) {
+                                List<com.jaguata.plataforma.service.Motivo> motivos, DetalheVagaOng vaga,
+                                ChancelaResponse chancela) {
         private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
         public static MatchResponse from(Match m) {
             return new MatchResponse(m.getId(), m.getVaga().getId(), m.getVaga().getTituloExibicao(),
                     m.getCandidato().getId(), m.getCandidato().getNomeCompleto(), m.getOng().getId(),
-                    m.getMatchScore(), m.getStatus(), motivos(m.getScoreDetalhe()), DetalheVagaOng.de(m.getVaga()));
+                    m.getMatchScore(), m.getStatus(), motivos(m.getScoreDetalhe()), DetalheVagaOng.de(m.getVaga()),
+                    ChancelaResponse.de(m));
         }
 
         private static List<com.jaguata.plataforma.service.Motivo> motivos(String json) {
@@ -193,7 +205,8 @@ public final class Responses {
     }
 
     public record ParticipacaoResponse(String vaga, StatusMatch status, BigDecimal score,
-                                       java.time.OffsetDateTime desde, java.time.OffsetDateTime atualizadoEm) {
+                                       java.time.OffsetDateTime desde, java.time.OffsetDateTime atualizadoEm,
+                                       String chancelaTecnica, String chancelaComportamental) {
     }
 
     public record AuditoriaResponse(UUID id, java.time.OffsetDateTime quando, UUID usuarioId, String papel, String acao,

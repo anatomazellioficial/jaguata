@@ -155,9 +155,9 @@ class ApiRestTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))).get(0).get("id").asText();
 
         // empresa não pode "enviar" (é papel da ONG); ONG não pode contratar
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", empresa.token())
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", empresa.token())
                 .andExpect(status().isForbidden());
-        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\"}", ong.token())
+        call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token())
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ENVIADO"));
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENTREVISTA\"}", ong.token())
                 .andExpect(status().isForbidden());
@@ -165,6 +165,105 @@ class ApiRestTest {
                 .andExpect(status().isUnprocessableEntity());   // pulou a entrevista: regra do funil
         call(HttpMethod.PATCH, "/api/matches/" + match + "/status", "{\"status\":\"ENTREVISTA\"}", empresa.token())
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ENTREVISTA"));
+    }
+
+    // ---------- chancela da ONG: referência técnica e comportamental no envio ----------
+    /** Cria ONG verificada com um candidato e uma vaga com uma sugestão; devolve (ong, empresa, matchId, vagaId). */
+    record Cenario(Conta ong, Conta empresa, String match, String vaga, String candidato) {
+    }
+
+    Cenario cenarioDeEnvio() throws Exception {
+        Conta ong = ongVerificada();
+        Conta empresa = registrarEmpresaME();
+        String cand = body(call(HttpMethod.POST, "/api/ongs/" + ong.id() + "/candidatos", candidatoJson(30), ong.token())
+                .andExpect(status().isCreated())).get("id").asText();
+        String vaga = body(call(HttpMethod.POST, "/api/empresas/" + empresa.id() + "/vagas", VAGA_DIRETOR, empresa.token())
+                .andExpect(status().isCreated())).get("id").asText();
+        call(HttpMethod.POST, "/api/vagas/" + vaga + "/matches/sugestoes?raioKm=10", null, empresa.token())
+                .andExpect(status().isCreated());
+        String match = body(call(HttpMethod.GET, "/api/ongs/" + ong.id() + "/matches", null, ong.token())
+                .andExpect(status().isOk())).get(0).get("id").asText();
+        return new Cenario(ong, empresa, match, vaga, cand);
+    }
+
+    /** O banco é compartilhado entre os testes: sem verificação, o candidato sai das buscas dos demais. */
+    void encerrar(Cenario c) throws Exception {
+        call(HttpMethod.POST, "/api/admin/ongs/" + c.ong().id() + "/revogar", null, login(ADMIN_EMAIL, ADMIN_SENHA))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void enviarSemChancelaOuComChancelaCurtaEhRecusado() throws Exception {
+        Cenario c = cenarioDeEnvio();
+        try {
+            String texto = "Pessoa dedicada, aprende rápido e cumpre prazos.";
+            for (String corpo : new String[]{
+                    "{\"status\":\"ENVIADO\"}",
+                    "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"curto\",\"chancelaComportamental\":\"" + texto + "\"}",
+                    "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"" + texto + "\",\"chancelaComportamental\":\"     \"}",
+                    "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"" + "x".repeat(601) + "\",\"chancelaComportamental\":\"" + texto + "\"}"}) {
+                call(HttpMethod.PATCH, "/api/matches/" + c.match() + "/status", corpo, c.ong().token())
+                        .andExpect(status().isUnprocessableEntity());
+            }
+            // nada mudou: continua sugerido e a empresa não vê chancela
+            call(HttpMethod.GET, "/api/vagas/" + c.vaga() + "/matches", null, c.empresa().token())
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("SUGERIDO"))
+                    .andExpect(jsonPath("$[0].chancela").doesNotExist());
+        } finally {
+            encerrar(c);
+        }
+    }
+
+    @Test
+    void chancelaEscritaNoEnvioApareceParaAEmpresaComONomeDaOng() throws Exception {
+        Cenario c = cenarioDeEnvio();
+        try {
+            String tec = "Operou caixa por dois anos e fez o curso de atendimento conosco.";
+            String comp = "Muito pontual, trabalha bem em equipe e pede ajuda quando precisa.";
+            call(HttpMethod.PATCH, "/api/matches/" + c.match() + "/status", """
+                    {"status":"ENVIADO","chancelaTecnica":"  %s  ","chancelaComportamental":"%s"}
+                    """.formatted(tec, comp), c.ong().token())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.chancela.tecnica").value(tec))                 // sem os espaços das pontas
+                    .andExpect(jsonPath("$.chancela.comportamental").value(comp));
+            call(HttpMethod.GET, "/api/vagas/" + c.vaga() + "/matches", null, c.empresa().token())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].status").value("ENVIADO"))
+                    .andExpect(jsonPath("$[0].chancela.tecnica").value(tec))
+                    .andExpect(jsonPath("$[0].chancela.comportamental").value(comp))
+                    .andExpect(jsonPath("$[0].chancela.ong").isNotEmpty())
+                    .andExpect(jsonPath("$[0].chancela.em").isNotEmpty());
+            // a ONG também a enxerga na própria fila
+            call(HttpMethod.GET, "/api/ongs/" + c.ong().id() + "/matches?status=ENVIADO", null, c.ong().token())
+                    .andExpect(jsonPath("$[0].chancela.tecnica").value(tec));
+            // a chancela não se reescreve por passos seguintes do funil
+            call(HttpMethod.PATCH, "/api/matches/" + c.match() + "/status", "{\"status\":\"ENTREVISTA\"}", c.empresa().token())
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.chancela.tecnica").value(tec));
+        } finally {
+            encerrar(c);
+        }
+    }
+
+    @Test
+    void anonimizarOCandidatoApagaOTextoDaChancelaMasPreservaAExportacaoAntes() throws Exception {
+        Cenario c = cenarioDeEnvio();
+        try {
+            call(HttpMethod.PATCH, "/api/matches/" + c.match() + "/status", """
+                    {"status":"ENVIADO","chancelaTecnica":"Conhece soldagem e solda MIG com segurança.",
+                     "chancelaComportamental":"Responsável e muito comunicativa com a equipe."}
+                    """, c.ong().token()).andExpect(status().isOk());
+            // direito de acesso: a exportação traz o que a ONG escreveu sobre a pessoa
+            call(HttpMethod.GET, "/api/ongs/" + c.ong().id() + "/candidatos/" + c.candidato() + "/dados", null, c.ong().token())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.participacoes[0].chancelaTecnica").value("Conhece soldagem e solda MIG com segurança."));
+            // direito de eliminação: anonimiza, o texto some e a pendência é encerrada
+            call(HttpMethod.DELETE, "/api/ongs/" + c.ong().id() + "/candidatos/" + c.candidato(), null, c.ong().token())
+                    .andExpect(status().isNoContent());
+            call(HttpMethod.GET, "/api/vagas/" + c.vaga() + "/matches", null, c.empresa().token())
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].chancela").doesNotExist());
+        } finally {
+            encerrar(c);
+        }
     }
 
     // ---------- templates do cardápio: responsabilidades e faixa salarial ----------
@@ -536,7 +635,7 @@ class ApiRestTest {
 
         // a ONG envia os dois; a empresa entrevista e contrata o primeiro
         for (String id : new String[]{primeiro, segundo}) {
-            call(HttpMethod.PATCH, "/api/matches/" + id + "/status", "{\"status\":\"ENVIADO\"}", ong.token()).andExpect(status().isOk());
+            call(HttpMethod.PATCH, "/api/matches/" + id + "/status", "{\"status\":\"ENVIADO\",\"chancelaTecnica\":\"Executa as tarefas com autonomia e capricho.\",\"chancelaComportamental\":\"Pontual, colaborativo e aberto a feedback.\"}", ong.token()).andExpect(status().isOk());
         }
         call(HttpMethod.PATCH, "/api/matches/" + primeiro + "/status", "{\"status\":\"ENTREVISTA\"}", empresa.token()).andExpect(status().isOk());
         call(HttpMethod.PATCH, "/api/matches/" + primeiro + "/status", "{\"status\":\"CONTRATADO\"}", empresa.token())

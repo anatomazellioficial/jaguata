@@ -24,6 +24,8 @@ export interface VagaDemo {
 export interface Motivo { criterio: string; pontos: number; maximo: number; nota: string }
 export interface MatchDemo {
   id: string; vagaId: string; candId: string; status: StatusMatch; score: number; motivos: Motivo[]; posicao: number;
+  /** Escrita pela ONG no envio (referência técnica e comportamental). */
+  chancela?: { tecnica: string; comportamental: string };
 }
 export interface Estado {
   consultaFeita: boolean; ongVerificada: boolean;
@@ -192,7 +194,7 @@ export const PASSOS: Passo[] = [
     texto: "O motor ranqueia por proximidade, formação, habilidades etc. A empresa vê a posição e o “Por quê?”, nunca a nota.",
     feito: (e) => e.matches.length > 0 },
   { n: 6, papel: "ong", aba: "funil", titulo: "ONG envia o candidato",
-    texto: "A ONG revisa as sugestões (com a nota completa) e decide quem enviar à empresa.",
+    texto: "A ONG revisa as sugestões (com a nota completa), escreve a chancela (referência técnica e comportamental) e envia à empresa.",
     feito: (e) => e.matches.some((m) => m.status !== "SUGERIDO") },
   { n: 7, papel: "empresa", aba: "vagas", titulo: "Entrevista e contratação",
     texto: "A empresa chama para entrevista e registra a contratação; a ONG é avisada por e-mail, sem nome de candidato.",

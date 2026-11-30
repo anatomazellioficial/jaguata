@@ -32,6 +32,12 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class IntegracaoPostgisTest {
 
+    /** Chancela válida para os testes que só precisam enviar o candidato. */
+    static final com.jaguata.plataforma.service.MatchService.Chancela CHANCELA =
+            new com.jaguata.plataforma.service.MatchService.Chancela(
+                    "Executa as tarefas com autonomia e capricho.", "Pontual, colaborativo e aberto a feedback.");
+
+
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(
@@ -176,7 +182,7 @@ class IntegracaoPostgisTest {
 
         assertThrows(RegraNegocioException.class,
                 () -> matchService.avancar(m.getId(), StatusMatch.CONTRATADO));
-        assertEquals(StatusMatch.ENVIADO, matchService.avancar(m.getId(), StatusMatch.ENVIADO).getStatus());
+        assertEquals(StatusMatch.ENVIADO, matchService.avancar(m.getId(), StatusMatch.ENVIADO, CHANCELA).getStatus());
     }
 
     // ---------- contratação fecha a vaga ----------
@@ -200,9 +206,9 @@ class IntegracaoPostgisTest {
         Match ma = deCandidato(sugestoes, ana);
         Match mb = deCandidato(sugestoes, bia);
 
-        matchService.avancar(ma.getId(), StatusMatch.ENVIADO);
+        matchService.avancar(ma.getId(), StatusMatch.ENVIADO, CHANCELA);
         matchService.avancar(ma.getId(), StatusMatch.ENTREVISTA);
-        matchService.avancar(mb.getId(), StatusMatch.ENVIADO);
+        matchService.avancar(mb.getId(), StatusMatch.ENVIADO, CHANCELA);
         matchService.avancar(ma.getId(), StatusMatch.CONTRATADO);
         em.flush();
         em.clear();
@@ -218,7 +224,7 @@ class IntegracaoPostgisTest {
         Vaga v1 = vaga(NivelCargo.ANALISTA, ModeloTrabalho.PRESENCIAL);
         Vaga v2 = vaga(NivelCargo.ASSISTENTE, ModeloTrabalho.PRESENCIAL);
         Match m = matchService.gerarSugestoes(v1.getId(), 10, 50).get(0);
-        matchService.avancar(m.getId(), StatusMatch.ENVIADO);
+        matchService.avancar(m.getId(), StatusMatch.ENVIADO, CHANCELA);
         matchService.avancar(m.getId(), StatusMatch.ENTREVISTA);
         matchService.avancar(m.getId(), StatusMatch.CONTRATADO);
         em.flush();
@@ -236,7 +242,7 @@ class IntegracaoPostgisTest {
         Match m1 = matchService.gerarSugestoes(v1.getId(), 10, 50).get(0);
         Match m2 = matchService.gerarSugestoes(v2.getId(), 10, 50).get(0);
         for (Match m : List.of(m1, m2)) {
-            matchService.avancar(m.getId(), StatusMatch.ENVIADO);
+            matchService.avancar(m.getId(), StatusMatch.ENVIADO, CHANCELA);
             matchService.avancar(m.getId(), StatusMatch.ENTREVISTA);
         }
         matchService.avancar(m1.getId(), StatusMatch.CONTRATADO);
@@ -255,7 +261,7 @@ class IntegracaoPostgisTest {
         Match m = matchService.gerarSugestoes(v.getId(), 10, 50).get(0);
 
         vagaService.alterarStatus(v.getId(), StatusVaga.PAUSADA);
-        assertThrows(RegraNegocioException.class, () -> matchService.avancar(m.getId(), StatusMatch.ENVIADO));
+        assertThrows(RegraNegocioException.class, () -> matchService.avancar(m.getId(), StatusMatch.ENVIADO, CHANCELA));
         // recusar continua permitido
         assertEquals(StatusMatch.RECUSADO, matchService.avancar(m.getId(), StatusMatch.RECUSADO).getStatus());
     }

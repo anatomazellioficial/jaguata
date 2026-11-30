@@ -16,11 +16,16 @@ import java.util.UUID;
 
 public interface MatchRepository extends JpaRepository<Match, UUID> {
 
-    @EntityGraph(attributePaths = {"vaga", "candidato"})
+    @EntityGraph(attributePaths = {"vaga", "candidato", "ong"})
     List<Match> findByVagaIdOrderByMatchScoreDesc(UUID vagaId);
 
-    @EntityGraph(attributePaths = {"vaga", "candidato"})
+    @EntityGraph(attributePaths = {"vaga", "candidato", "ong"})
     Optional<Match> findDetalhadoById(UUID id);
+
+    /** Direito de eliminação: o texto da chancela fala da pessoa, então é apagado na anonimização. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Match m set m.chancelaTecnica = null, m.chancelaComportamental = null where m.candidato.id = :candidatoId")
+    int limparChancelaDoCandidato(@Param("candidatoId") UUID candidatoId);
 
     long countByStatus(StatusMatch status);
 
@@ -70,6 +75,6 @@ public interface MatchRepository extends JpaRepository<Match, UUID> {
     @Query("select m from Match m join fetch m.vaga v join fetch v.empresa join fetch m.ong o join fetch m.candidato where o.id = :ongId")
     List<Match> daOng(@Param("ongId") UUID ongId);
 
-    @EntityGraph(attributePaths = {"vaga", "candidato"})
+    @EntityGraph(attributePaths = {"vaga", "candidato", "ong"})
     List<Match> findByOngIdAndStatus(UUID ongId, StatusMatch status);
 }
