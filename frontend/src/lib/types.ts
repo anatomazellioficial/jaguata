@@ -15,6 +15,8 @@ export interface Opcao { codigo: string; rotulo: string }
 export interface Catalogo {
   escolaridades: Opcao[]; regimes: Opcao[]; setores: Opcao[]; grupos: Opcao[]; generos: Opcao[]; racas: Opcao[];
 }
+export type Senioridade = "JUNIOR" | "PLENO" | "SENIOR";
+export const ROTULO_SENIORIDADE: Record<Senioridade, string> = { JUNIOR: "Júnior", PLENO: "Pleno", SENIOR: "Sênior" };
 export interface Vaga {
   id: string; empresaId: string; nivelCargo: NivelCargo; tituloExibicao: string;
   tipoContrato: TipoContrato; modeloTrabalho: ModeloTrabalho; cepAtuacao: string; status: StatusVaga;
@@ -22,6 +24,8 @@ export interface Vaga {
   gruposPrioritarios: string[]; justificativaAfirmativa: string | null;
   /** Escolhidas no template do cargo; faixa salarial mensal (R$), opcional. */
   responsabilidades: string[]; salarioMin: number | null; salarioMax: number | null;
+  /** Só em vaga de Analista (Júnior, Pleno ou Sênior). */
+  senioridade?: Senioridade | null;
 }
 /** Referência da ONG sobre o candidato, escrita no envio à empresa (a ONG autora só vem na visão da empresa). */
 export interface Chancela { ong?: string; tecnica: string; comportamental: string; em: string }
@@ -44,6 +48,13 @@ export interface Match {
   /** Chancela da ONG; nula antes do envio (e em envios anteriores ao recurso). */
   chancela?: Chancela | null;
 }
+/** Banda da ONG pelo volume do banco de talentos (calculada pelo sistema). */
+export type NivelCapacidade = "NIVEL_1" | "NIVEL_2" | "NIVEL_3";
+export interface Capacidade {
+  nivel: NivelCapacidade; candidatosAtivos: number; proximoNivel: NivelCapacidade | null; faltamParaProximo: number | null;
+  nivel2Minimo: number; nivel3Minimo: number;
+}
+export const ROTULO_NIVEL: Record<NivelCapacidade, string> = { NIVEL_1: "Nível 1", NIVEL_2: "Nível 2", NIVEL_3: "Nível 3" };
 export interface AdminOng {
   id: string; cnpj: string; razaoSocial: string; cnaePrincipal: string;
   nivelCapacidade: "NIVEL_1" | "NIVEL_2" | "NIVEL_3"; cep: string; verified: boolean; createdAt: string;
@@ -53,9 +64,15 @@ export interface Resumo {
   candidatos: number; vagasAbertas: number; matchesPorStatus: Record<StatusMatch, number>;
 }
 /** Item do cardápio com o template: responsabilidades sugeridas e faixa salarial de referência (R$/mês). */
+export interface SenioridadeTemplate {
+  codigo: Senioridade; rotulo: string; responsabilidades: string[];
+  salarioMin: number; salarioMax: number; limiteMin: number; limiteMax: number;
+}
 export interface Cargo {
   codigo: NivelCargo; rotulo: string; responsabilidades: string[];
   salarioMin: number; salarioMax: number; limiteMin: number; limiteMax: number;
+  /** Só Analista tem (um template por senioridade); nos demais cargos vem vazio. */
+  senioridades: SenioridadeTemplate[];
 }
 
 export const ROTULO_CONTRATO: Record<TipoContrato, string> = {

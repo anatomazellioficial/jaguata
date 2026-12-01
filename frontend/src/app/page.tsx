@@ -283,7 +283,7 @@ export default function Home() {
       <section id="para-quem" className="mx-auto max-w-6xl px-5 py-24">
         <div className="grid gap-4 md:grid-cols-2">
           {[
-            { t: "Para empresas", d: "Receba candidatos já pré-qualificados e chancelados, sem montar um RH.", l: ["Cardápio de vagas pronto", "Match por território", "Acompanhe o funil"], href: "/registro?tipo=empresa", dark: true },
+            { t: "Para empresas", d: "Receba candidatos já pré-qualificados e chancelados, sem montar um RH.", l: ["Cardápio de vagas pronto", "Match por território", "Acompanhe o funil", "Guias de RH: onboarding, retenção e sucessão"], href: "/registro?tipo=empresa", dark: true },
             { t: "Para ONGs", d: "Conecte seus assistidos a decisores dispostos a contratar.", l: ["Banco de talentos com tags", "Fila de sugestões", "Envio com chancela"], href: "/registro?tipo=ong", dark: false },
           ].map((c, i) => (
             <Reveal key={c.t} delay={i * 0.1}>

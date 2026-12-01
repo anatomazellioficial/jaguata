@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CepField } from "@/components/Lookups";
 import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
 import { CartaoChancela } from "@/components/Chancela";
+import { Educativo } from "@/components/Educativo";
 import { Shell } from "@/components/Shell";
 import {
   Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Skeleton, Stat, StatusBadge, spring,
@@ -14,7 +15,7 @@ import { useCatalogo, useRecursos, useSkills } from "@/lib/catalogo";
 import { ApiError, api, getSession } from "@/lib/api";
 import {
   ROTULO_CONTRATO, ROTULO_CRITERIO, ROTULO_MODELO,
-  type Cargo, type Empresa, type ResultadoLote, type Match, type ModeloTrabalho, type NivelCargo, type TipoContrato, type Vaga,
+  type Cargo, type Senioridade, type Empresa, type ResultadoLote, type Match, type ModeloTrabalho, type NivelCargo, type TipoContrato, type Vaga,
 } from "@/lib/types";
 import { Plus, Sparkles, X } from "lucide-react";
 
@@ -28,7 +29,7 @@ export default function EmpresaPage() {
   const [erro, setErro] = useState<string>();
   const [sheet, setSheet] = useState(false);
   const [editando, setEditando] = useState<Vaga>();
-  const [secao, setSecao] = useState<"vagas" | "impacto">("vagas");
+  const [secao, setSecao] = useState<"vagas" | "aprender" | "impacto">("vagas");
   const [versao, setVersao] = useState(0);
   const [lote, setLote] = useState<{ msg?: string; erro?: string; busy: boolean }>({ busy: false });
 
@@ -82,9 +83,10 @@ export default function EmpresaPage() {
       {empresaId && (
         <div className="mb-8 print:hidden">
           <Segmented label="Seção" value={secao} onChange={setSecao}
-            options={[{ value: "vagas", label: "Vagas" }, { value: "impacto", label: "Impacto" }]} />
+            options={[{ value: "vagas", label: "Vagas" }, { value: "aprender", label: "Aprender" }, { value: "impacto", label: "Impacto" }]} />
         </div>
       )}
+      {secao === "aprender" && <Educativo />}
       {secao === "impacto" && empresaId && <EmpresaImpactoView empresaId={empresaId} />}
 
       {secao === "vagas" && <>
@@ -162,6 +164,7 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
   const [justificativa, setJustificativa] = useState(vaga?.justificativaAfirmativa ?? "");
   const [quantidade, setQuantidade] = useState("1");
   // template do cargo: responsabilidades (marca e desmarca, sem texto livre) e faixa salarial (opcional)
+  const [senioridade, setSenioridade] = useState<Senioridade>(vaga?.senioridade ?? "PLENO");
   const [resp, setResp] = useState<string[]>(vaga?.responsabilidades ?? []);
   const [salMin, setSalMin] = useState(vaga?.salarioMin != null ? String(vaga.salarioMin) : "");
   const [salMax, setSalMax] = useState(vaga?.salarioMax != null ? String(vaga.salarioMax) : "");
@@ -173,15 +176,20 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
 
   // Ao escolher (ou trocar) o cargo, carrega o template: todas as responsabilidades marcadas e a faixa de referência.
   // Na edição, o cargo original mantém o que foi salvo (sem faixa salva, a faixa continua em branco).
+  // Analista tem três níveis (Júnior, Pleno, Sênior), cada um com o seu template: `modelo` é o template em vigor.
   const cargoAtual = cargos.find((c) => c.codigo === f.nivelCargo);
+  const temNiveis = (cargoAtual?.senioridades.length ?? 0) > 0;
+  const nivel = cargoAtual?.senioridades.find((x) => x.codigo === senioridade);
+  const modelo = cargoAtual && (temNiveis && nivel
+    ? { ...cargoAtual, ...nivel, rotulo: `${cargoAtual.rotulo} ${nivel.rotulo}` } : cargoAtual);
   useEffect(() => {
-    if (!cargoAtual) return;
-    const original = vaga && vaga.nivelCargo === cargoAtual.codigo;
-    setResp(original && vaga.responsabilidades.length > 0 ? vaga.responsabilidades : cargoAtual.responsabilidades);
-    setSalMin(original ? (vaga.salarioMin != null ? String(vaga.salarioMin) : "") : String(cargoAtual.salarioMin));
-    setSalMax(original ? (vaga.salarioMax != null ? String(vaga.salarioMax) : "") : String(cargoAtual.salarioMax));
+    if (!modelo) return;
+    const original = vaga && vaga.nivelCargo === modelo.codigo && (!temNiveis || (vaga.senioridade ?? "PLENO") === senioridade);
+    setResp(original && vaga.responsabilidades.length > 0 ? vaga.responsabilidades : modelo.responsabilidades);
+    setSalMin(original ? (vaga.salarioMin != null ? String(vaga.salarioMin) : "") : String(modelo.salarioMin));
+    setSalMax(original ? (vaga.salarioMax != null ? String(vaga.salarioMax) : "") : String(modelo.salarioMax));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cargoAtual?.codigo]);
+  }, [modelo?.codigo, temNiveis ? senioridade : null, cargos.length]);
 
   // Matriz de Complexidade: micro/pequena + cargo de alto escalão = rebaixado na visão da ONG
   const rebaixa = empresa.porteReceita !== "DEMAIS" && (f.nivelCargo === "DIRETOR" || f.nivelCargo === "CEO");
@@ -200,7 +208,7 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
       const corpo = {
         ...f, cepAtuacao: f.cepAtuacao.replace(/\D/g, ""),   // coordenadas são obtidas no servidor, pelo CEP
         escolaridadeMinima: f.escolaridadeMinima || null, regime: f.regime || null, skills,
-        responsabilidades: resp,
+        responsabilidades: resp, senioridade: temNiveis ? senioridade : null,
         salarioMin: salMin.trim() ? Number(salMin) : null, salarioMax: salMax.trim() ? Number(salMax) : null,
         gruposPrioritarios: afirmativa ? grupos : [],
         justificativaAfirmativa: afirmativa ? justificativa : null,
@@ -236,18 +244,23 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
           </motion.div>
         )}
       </AnimatePresence>
-      {cargoAtual && (
+      {cargoAtual && temNiveis && (
+        <Select label="Senioridade" value={senioridade} onChange={(e) => setSenioridade(e.target.value as Senioridade)}>
+          {cargoAtual.senioridades.map((x) => <option key={x.codigo} value={x.codigo}>{x.rotulo}</option>)}
+        </Select>
+      )}
+      {modelo && (
         <div className="space-y-4 rounded-2xl bg-navy/[.04] p-4">
           <fieldset>
-            <legend className="mb-2 text-[13px] font-medium text-mute">Responsabilidades de {cargoAtual.rotulo}</legend>
+            <legend className="mb-2 text-[13px] font-medium text-mute">Responsabilidades de {modelo.rotulo}</legend>
             <ul className="space-y-2">
-              {cargoAtual.responsabilidades.map((r) => {
+              {modelo.responsabilidades.map((r) => {
                 const marcada = resp.includes(r);
                 return (
                   <li key={r}>
                     <label className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
                       <input type="checkbox" checked={marcada} className="mt-0.5 h-5 w-5 shrink-0 accent-[#e78b48]"
-                        onChange={() => setResp((s) => (marcada ? s.filter((x) => x !== r) : cargoAtual.responsabilidades.filter((x) => x === r || s.includes(x))))} />
+                        onChange={() => setResp((s) => (marcada ? s.filter((x) => x !== r) : modelo.responsabilidades.filter((x) => x === r || s.includes(x))))} />
                       <span>{r}</span>
                     </label>
                   </li>
@@ -263,8 +276,8 @@ function NovaVaga({ empresaId, empresa, cargos, vaga, onCriada }: {
               onChange={(e) => setSalMax(e.target.value)} error={erros.salarioMax} />
           </div>
           <p className="text-xs leading-snug text-mute">
-            Referência de mercado para {cargoAtual.rotulo}: {formatarFaixa(cargoAtual.salarioMin, cargoAtual.salarioMax)}.
-            Aceitamos de {formatarFaixa(cargoAtual.limiteMin, cargoAtual.limiteMax)}. Deixe os dois em branco para não informar.
+            Referência de mercado para {modelo.rotulo}: {formatarFaixa(modelo.salarioMin, modelo.salarioMax)}.
+            Aceitamos de {formatarFaixa(modelo.limiteMin, modelo.limiteMax)}. Deixe os dois em branco para não informar.
           </p>
         </div>
       )}

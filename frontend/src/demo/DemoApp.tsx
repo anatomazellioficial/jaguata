@@ -4,6 +4,7 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { DetalheVaga, formatarFaixa } from "@/components/Cargos";
 import { CartaoChancela, FormChancela } from "@/components/Chancela";
+import { Educativo } from "@/components/Educativo";
 import { Logo } from "@/components/Logo";
 import {
   Avatar, Button, Card, ChipGroup, Field, Notice, ScoreRing, Segmented, Select, Sheet, Stat, StatusBadge, spring,
@@ -11,7 +12,7 @@ import {
 import { ROTULO_MODELO, type ModeloTrabalho, type StatusMatch } from "@/lib/types";
 import {
   CARGOS, EMPRESA, EXEMPLO_CANDIDATO, EXEMPLO_VAGA, GRUPOS, ONG, PASSOS, ROTULO_ESC, SKILLS_SUGERIDAS,
-  cargoDe, estadoInicial, paraCargo, sugerir, visaoOng,
+  ROTULO_SENIORIDADE, cargoDe, estadoInicial, modeloDe, paraCargo, sugerir, visaoOng, type SenioridadeDemo,
   type Cand, type CodigoCargo, type Estado, type MatchDemo, type Papel, type VagaDemo,
 } from "./dados";
 import { ArrowRight, Check, Inbox, Lightbulb, Lock, MapPin, Sparkles } from "lucide-react";
@@ -42,7 +43,7 @@ const ABAS: Record<Papel, { value: string; label: string }[]> = {
   publico: [{ value: "cadastro", label: "Cadastro" }],
   admin: [{ value: "ongs", label: "ONGs" }],
   ong: [{ value: "candidatos", label: "Candidatos" }, { value: "funil", label: "Funil" }, { value: "impacto", label: "Impacto" }],
-  empresa: [{ value: "vagas", label: "Vagas" }, { value: "impacto", label: "Impacto" }],
+  empresa: [{ value: "vagas", label: "Vagas" }, { value: "aprender", label: "Aprender" }, { value: "impacto", label: "Impacto" }],
 };
 const PAPEIS: { value: Papel; label: string }[] = [
   { value: "publico", label: "Visitante" }, { value: "admin", label: "Administração" },
@@ -97,6 +98,7 @@ export function DemoApp() {
               {papel === "ong" && aba === "funil" && <OngFunil e={e} dispatch={dispatch} />}
               {papel === "ong" && aba === "impacto" && <Impacto e={e} dispatch={dispatch} tipo="ong" />}
               {papel === "empresa" && aba === "vagas" && <EmpresaVagas e={e} dispatch={dispatch} />}
+              {papel === "empresa" && aba === "aprender" && <Educativo />}
               {papel === "empresa" && aba === "impacto" && <Impacto e={e} dispatch={dispatch} tipo="empresa" />}
             </motion.div>
           </AnimatePresence>
@@ -460,15 +462,20 @@ function VagaSheet({ aberto, onClose, onSalvar }: { aberto: boolean; onClose: ()
   const [f, setF] = useState(vazio);
   useEffect(() => { if (aberto) setF(vazio); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [aberto]);
   const justOk = !f.afirmativa || f.justificativa.trim().length >= 20;
-  const t = cargoDe(f.cargo);
+  const t = modeloDe(f.cargo, f.senioridade);
   const faixaOk = f.salarioMin > 0 && f.salarioMin <= f.salarioMax;
   return (
     <Sheet open={aberto} onClose={onClose} title="Publicar vaga">
       <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); if (faixaOk && justOk) onSalvar(f); }}>
         <Button type="button" variant="ghost" size="sm" onClick={() => setF({ ...EXEMPLO_VAGA })}><Sparkles className="h-4 w-4" aria-hidden /> Preencher exemplo</Button>
-        <Select label="Cargo (cardápio)" value={f.cargo} onChange={(x) => setF({ ...f, ...paraCargo(x.target.value as CodigoCargo) })}>
+        <Select label="Cargo (cardápio)" value={f.cargo} onChange={(x) => setF({ ...f, ...paraCargo(x.target.value as CodigoCargo, f.senioridade) })}>
           {CARGOS.map((c) => <option key={c.codigo} value={c.codigo}>{c.rotulo}</option>)}
         </Select>
+        {cargoDe(f.cargo).senioridades && (
+          <Select label="Senioridade" value={f.senioridade ?? "PLENO"} onChange={(x) => setF({ ...f, ...paraCargo(f.cargo, x.target.value as SenioridadeDemo) })}>
+            {(Object.keys(ROTULO_SENIORIDADE) as SenioridadeDemo[]).map((k) => <option key={k} value={k}>{ROTULO_SENIORIDADE[k]}</option>)}
+          </Select>
+        )}
         {(f.cargo === "DIRETOR" || f.cargo === "CEO") && (
           <Notice kind="info">Pelo porte da sua empresa (ME), as ONGs verão esta vaga como “Coordenador/Gerente”.</Notice>
         )}

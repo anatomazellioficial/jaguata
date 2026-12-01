@@ -25,6 +25,10 @@ test.beforeAll(async ({ request }) => {
 test("ONG: áreas de atuação, cadastro e edição de candidato", async ({ page }) => {
   await entrar(page, emailOng);
 
+  // nível da ONG: calculado pelo volume do banco de talentos (começa no Nível 1 e mostra quanto falta)
+  await expect(page.getByText("Nível 1", { exact: true })).toBeVisible();
+  await expect(page.getByText(/faltam \d+ para o Nível 2/)).toBeVisible();
+
   // áreas de atuação
   await page.getByRole("tab", { name: "Áreas de atuação" }).click();
   await expect(page.getByText("Você ainda não escolheu áreas")).toBeVisible();
@@ -73,13 +77,22 @@ test("Empresa: vaga com requisitos, busca com filtros, ranking, Por quê?, ediç
   await dlg.getByLabel("CEP de atuação").fill("13015904");
 
   // template do cargo: responsabilidades marcadas e faixa de referência já preenchida
-  await expect(dlg.getByText("Responsabilidades de Analista")).toBeVisible();
-  const itens = dlg.locator("fieldset", { hasText: "Responsabilidades de Analista" }).getByRole("checkbox");
+  await expect(dlg.getByText("Responsabilidades de Analista Pleno")).toBeVisible();
+  const itens = dlg.locator("fieldset", { hasText: "Responsabilidades de Analista Pleno" }).getByRole("checkbox");
   await expect(itens).toHaveCount(4);
   for (let i = 0; i < 4; i++) await expect(itens.nth(i)).toBeChecked();
-  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("3000");
-  await expect(dlg.getByLabel("Salário máximo (R$/mês)")).toHaveValue("7500");
-  await expect(dlg.getByText(/Referência de mercado para Analista/)).toBeVisible();
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("4000");
+  await expect(dlg.getByLabel("Salário máximo (R$/mês)")).toHaveValue("6500");
+  await expect(dlg.getByText(/Referência de mercado para Analista Pleno/)).toBeVisible();
+
+  // Analista tem três níveis: trocar a senioridade recarrega a faixa e as responsabilidades
+  await dlg.getByLabel("Senioridade").selectOption({ label: "Júnior" });
+  await expect(dlg.getByText("Responsabilidades de Analista Júnior")).toBeVisible();
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("2500");
+  await dlg.getByLabel("Senioridade").selectOption({ label: "Sênior" });
+  await expect(dlg.getByLabel("Salário máximo (R$/mês)")).toHaveValue("10000");
+  await dlg.getByLabel("Senioridade").selectOption({ label: "Pleno" });
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("4000");
   await dlg.getByText("Responsabilidades de Analista").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "e2e/telas/empresa-template-cargo.png" });
   await itens.nth(3).uncheck();                                   // tira uma responsabilidade
@@ -93,7 +106,7 @@ test("Empresa: vaga com requisitos, busca com filtros, ranking, Por quê?, ediç
   await dlg.getByLabel("Cargo (cardápio)").selectOption({ label: "Diretor" });
   await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("15000");
   await dlg.getByLabel("Cargo (cardápio)").selectOption({ label: "Analista" });
-  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("3000");
+  await expect(dlg.getByLabel("Salário mínimo (R$/mês)")).toHaveValue("4000");
   await dlg.getByLabel("Salário mínimo (R$/mês)").fill("4000");
   await dlg.getByLabel("Salário máximo (R$/mês)").fill("6500");
   await itens.nth(3).uncheck();
@@ -140,6 +153,31 @@ test("Empresa: vaga com requisitos, busca com filtros, ranking, Por quê?, ediç
   await page.locator("article").first().getByRole("button", { name: "Excluir" }).click();
   await page.locator("article").first().getByRole("button", { name: "Confirmar" }).click();
   await expect(page.getByText("Publique a sua primeira vaga")).toBeVisible();
+});
+
+test("Empresa: guias de RH com checklist que fica salvo", async ({ page }) => {
+  await entrar(page, emailEmpresa);
+  await page.getByRole("tab", { name: "Aprender" }).click();
+  await expect(page.getByRole("heading", { name: "Guias de RH" })).toBeVisible();
+  await page.screenshot({ path: "e2e/telas/empresa-aprender.png" });
+
+  await page.getByRole("button", { name: /Onboarding 30-60-90/ }).click();
+  await expect(page.getByRole("heading", { name: "Onboarding 30-60-90", level: 2 })).toBeVisible();
+  await expect(page.getByText(/^0 de \d+ passos$/).first()).toBeVisible();
+  await page.getByRole("checkbox", { name: /Conferir documentos, contrato/ }).check();
+  await page.getByRole("checkbox", { name: /Escolher um padrinho/ }).check();
+  await expect(page.getByText(/^2 de \d+ passos$/).first()).toBeVisible();
+  await expect(page.getByText("Roteiro da conversa de 30 dias")).toBeVisible();
+  await page.screenshot({ path: "e2e/telas/empresa-guia.png" });
+
+  // o progresso sobrevive a recarregar a página
+  await page.reload();
+  await page.getByRole("tab", { name: "Aprender" }).click();
+  await expect(page.getByRole("button", { name: /Onboarding 30-60-90/ })).toContainText(/2 de \d+ passos/);
+  await page.getByRole("button", { name: /Onboarding 30-60-90/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Conferir documentos, contrato/ })).toBeChecked();
+  await page.getByRole("button", { name: /Todos os guias/ }).click();
+  await expect(page.getByRole("heading", { name: "Guias de RH" })).toBeVisible();
 });
 
 test("Conta: avisos por e-mail e cartão Sair", async ({ page }) => {

@@ -85,6 +85,7 @@ public class SecurityConfig {
                         .httpStrictTransportSecurity(s -> s.includeSubDomains(true).maxAgeInSeconds(31_536_000))
                         .permissionsPolicy(p -> p.policy("geolocation=(), camera=(), microphone=()")))
                 .authorizeHttpRequests(a -> a
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/consulta/**").permitAll()
                         .anyRequest().authenticated())

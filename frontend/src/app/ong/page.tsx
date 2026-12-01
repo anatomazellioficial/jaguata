@@ -12,10 +12,10 @@ import { useCatalogo, useSkills } from "@/lib/catalogo";
 import Link from "next/link";
 import { ApiError, api, baixar, getSession } from "@/lib/api";
 import {
-  ROTULO_MODELO, ROTULO_STATUS,
-  type CandidatoEdicao, type CandidatoResumo, type CategoriaTag, type Match, type ModeloTrabalho, type Pagina, type StatusMatch,
+  ROTULO_MODELO, ROTULO_NIVEL, ROTULO_STATUS,
+  type Capacidade, type CandidatoEdicao, type CandidatoResumo, type CategoriaTag, type Match, type ModeloTrabalho, type Pagina, type StatusMatch,
 } from "@/lib/types";
-import { ChevronLeft, ChevronRight, Inbox, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox, Layers, Plus, X } from "lucide-react";
 
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : "Algo deu errado.");
 const ABAS = (Object.keys(ROTULO_STATUS) as StatusMatch[]).map((s) => ({ value: s, label: ROTULO_STATUS[s] }));
@@ -48,6 +48,7 @@ export default function OngPage() {
       mobileAction={ongId ? { label: "Novo candidato", onClick: () => { setEditando(undefined); setSheet(true); } } : undefined}
     >
       {erro && <Notice>{erro}</Notice>}
+      {ongId && <CapacidadeOng ongId={ongId} versao={cadastrados} />}
       {ongId && (
         <div className="mb-8">
           <Segmented label="Seção" value={secao} onChange={setSecao}
@@ -65,6 +66,32 @@ export default function OngPage() {
         </Sheet>
       )}
     </Shell>
+  );
+}
+
+/** Banda da ONG (calculada pelo volume do banco de talentos) e quanto falta para a próxima. */
+function CapacidadeOng({ ongId, versao }: { ongId: string; versao: number }) {
+  const [c, setC] = useState<Capacidade>();
+  useEffect(() => { api<Capacidade>(`ongs/${ongId}/capacidade`).then(setC).catch(() => undefined); }, [ongId, versao]);
+  if (!c) return null;
+  const meta = c.proximoNivel === "NIVEL_3" ? c.nivel3Minimo : c.nivel2Minimo;
+  const pct = c.proximoNivel ? Math.min(100, Math.round((c.candidatosAtivos / meta) * 100)) : 100;
+  return (
+    <div className="glass mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[24px] px-5 py-4 text-sm">
+      <span className="inline-flex items-center gap-2 font-semibold">
+        <Layers aria-hidden className="h-4 w-4" /> {ROTULO_NIVEL[c.nivel]}
+      </span>
+      <span className="text-mute">{c.candidatosAtivos} candidato(s) ativo(s)</span>
+      {c.proximoNivel && c.faltamParaProximo != null ? (
+        <span className="flex min-w-48 flex-1 items-center gap-3">
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-navy/10" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+            aria-valuenow={pct} aria-label={`Progresso para o ${ROTULO_NIVEL[c.proximoNivel]}`}>
+            <span className="block h-full rounded-full bg-orange" style={{ width: `${pct}%` }} />
+          </span>
+          <span className="shrink-0 text-xs text-mute">faltam {c.faltamParaProximo} para o {ROTULO_NIVEL[c.proximoNivel]}</span>
+        </span>
+      ) : <span className="text-xs text-mute">Nível máximo.</span>}
+    </div>
   );
 }
 

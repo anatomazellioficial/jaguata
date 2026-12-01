@@ -62,13 +62,15 @@ public class CandidatoService {
     private final OngRepository ongs;
     private final MatchRepository matches;
     private final AuditoriaService auditoria;
+    private final NivelCapacidadeService nivelOng;
 
     public CandidatoService(CandidatoRepository candidatos, OngRepository ongs, MatchRepository matches,
-                            AuditoriaService auditoria) {
+                            AuditoriaService auditoria, NivelCapacidadeService nivelOng) {
         this.candidatos = candidatos;
         this.ongs = ongs;
         this.matches = matches;
         this.auditoria = auditoria;
+        this.nivelOng = nivelOng;
     }
 
     /**
@@ -104,7 +106,8 @@ public class CandidatoService {
         if (cmd.tags() != null) {
             cmd.tags().forEach(t -> c.addTag(new CandidatoTag(t.categoria(), padronizar(t))));
         }
-        Candidato salvo = candidatos.save(c);
+        Candidato salvo = candidatos.saveAndFlush(c);
+        nivelOng.recalcular(ongId);                       // o banco de talentos cresceu: a banda pode subir
         auditoria.registrar(usuarioQueAtesta, "ONG", "CANDIDATO_CADASTRADO", "candidato", salvo.getId(),
                 "consentimento=" + Termos.VERSAO);
         return salvo;
@@ -201,6 +204,7 @@ public class CandidatoService {
         matches.encerrarPendenciasDoCandidato(c.getId(),
                 List.of(StatusMatch.SUGERIDO, StatusMatch.ENVIADO, StatusMatch.ENTREVISTA), StatusMatch.RECUSADO,
                 OffsetDateTime.now());
+        nivelOng.recalcular(ongId);
         auditoria.registrarComoAtual("CANDIDATO_ANONIMIZADO", "candidato", candidatoId, null);
     }
 
@@ -219,6 +223,7 @@ public class CandidatoService {
         auditoria.registrarComoAtual("CANDIDATO_EXCLUIDO", "candidato", candidatoId, null);
         candidatos.deleteById(candidatoId);
         candidatos.flush();
+        nivelOng.recalcular(ongId);
     }
 
     /** 404 (e não 403) para candidato de outra ONG ou já anonimizado: não revela a existência. */

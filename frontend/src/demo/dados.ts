@@ -15,9 +15,17 @@ export interface Cand {
 export type CodigoCargo =
   | "APRENDIZ" | "ESTAGIARIO" | "TRAINEE" | "ASSISTENTE" | "ANALISTA" | "COORDENADOR" | "GERENTE" | "DIRETOR" | "CEO";
 /** Template do cardápio: ao escolher o cargo, carrega responsabilidades e faixa salarial de referência (R$/mês). */
-export interface CargoDemo { codigo: CodigoCargo; rotulo: string; responsabilidades: string[]; salarioMin: number; salarioMax: number }
+export interface ModeloCargo { rotulo: string; responsabilidades: string[]; salarioMin: number; salarioMax: number }
+export type SenioridadeDemo = "JUNIOR" | "PLENO" | "SENIOR";
+export const ROTULO_SENIORIDADE: Record<SenioridadeDemo, string> = { JUNIOR: "Júnior", PLENO: "Pleno", SENIOR: "Sênior" };
+export interface CargoDemo {
+  codigo: CodigoCargo; rotulo: string; responsabilidades: string[]; salarioMin: number; salarioMax: number;
+  /** Só Analista: um template por senioridade. */
+  senioridades?: Record<SenioridadeDemo, { responsabilidades: string[]; salarioMin: number; salarioMax: number }>;
+}
 export interface VagaDemo {
-  id: string; cargo: CodigoCargo; titulo: string; responsabilidades: string[]; salarioMin: number; salarioMax: number;
+  id: string; cargo: CodigoCargo; senioridade?: SenioridadeDemo; titulo: string;
+  responsabilidades: string[]; salarioMin: number; salarioMax: number;
   modelo: ModeloTrabalho; cep: string; escolaridadeMin: Cand["escolaridade"] | "";
   skills: string[]; afirmativa: boolean; grupos: string[]; justificativa: string;
 }
@@ -54,10 +62,24 @@ export const CARGOS: CargoDemo[] = [
     "Atender clientes, fornecedores ou colegas e registrar as demandas",
     "Manter cadastros, planilhas e documentos atualizados",
     "Apoiar analistas e coordenadores nas entregas do dia a dia"] },
-  { codigo: "ANALISTA", rotulo: "Analista", salarioMin: 3000, salarioMax: 7500, responsabilidades: [
+  { codigo: "ANALISTA", rotulo: "Analista", salarioMin: 4000, salarioMax: 6500, responsabilidades: [
     "Analisar dados e processos da área e propor melhorias",
     "Produzir relatórios e indicadores para a tomada de decisão",
-    "Conduzir projetos e rotinas com autonomia"] },
+    "Conduzir projetos e rotinas com autonomia"],
+    senioridades: {
+      JUNIOR: { salarioMin: 2500, salarioMax: 4000, responsabilidades: [
+        "Executar análises e rotinas da área com apoio de um analista mais experiente",
+        "Preparar planilhas, relatórios e bases de dados",
+        "Aprender as ferramentas e o negócio com acompanhamento"] },
+      PLENO: { salarioMin: 4000, salarioMax: 6500, responsabilidades: [
+        "Analisar dados e processos da área e propor melhorias",
+        "Produzir relatórios e indicadores para a tomada de decisão",
+        "Conduzir projetos e rotinas com autonomia"] },
+      SENIOR: { salarioMin: 6500, salarioMax: 10000, responsabilidades: [
+        "Liderar análises e projetos complexos de ponta a ponta",
+        "Definir indicadores e propor melhorias estruturais nos processos",
+        "Orientar analistas júnior e pleno e revisar as entregas"] },
+    } },
   { codigo: "COORDENADOR", rotulo: "Coordenador / Supervisor", salarioMin: 6000, salarioMax: 11000, responsabilidades: [
     "Coordenar a rotina e a distribuição de tarefas da equipe",
     "Acompanhar metas, prazos e qualidade das entregas",
@@ -78,10 +100,20 @@ export const CARGOS: CargoDemo[] = [
 
 export const cargoDe = (c: CodigoCargo) => CARGOS.find((x) => x.codigo === c)!;
 
-/** Campos da vaga que dependem do cargo escolhido (template completo: todas as responsabilidades e a faixa de referência). */
-export function paraCargo(c: CodigoCargo) {
+/** Template em vigor: o do cargo ou, no Analista, o da senioridade escolhida (Pleno por padrão). */
+export function modeloDe(c: CodigoCargo, sen: SenioridadeDemo = "PLENO"): ModeloCargo {
   const t = cargoDe(c);
-  return { cargo: c, titulo: t.rotulo, responsabilidades: [...t.responsabilidades], salarioMin: t.salarioMin, salarioMax: t.salarioMax };
+  const n = t.senioridades?.[sen];
+  return n ? { ...n, rotulo: `${t.rotulo} ${ROTULO_SENIORIDADE[sen]}` } : t;
+}
+
+/** Campos da vaga que dependem do cargo escolhido (template completo: todas as responsabilidades e a faixa de referência). */
+export function paraCargo(c: CodigoCargo, sen: SenioridadeDemo = "PLENO") {
+  const t = modeloDe(c, sen);
+  return {
+    cargo: c, senioridade: cargoDe(c).senioridades ? sen : undefined, titulo: t.rotulo,
+    responsabilidades: [...t.responsabilidades], salarioMin: t.salarioMin, salarioMax: t.salarioMax,
+  };
 }
 
 /**

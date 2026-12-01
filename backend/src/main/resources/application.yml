@@ -32,6 +32,7 @@ spring:
         enabled: false
 
 server:
+  port: ${PORT:8080}            # hospedagens (Render, Railway…) informam a porta em $PORT
   max-http-request-header-size: 16KB
   error:                       # nunca expor mensagens internas ou stack traces
     include-message: never
@@ -46,6 +47,10 @@ app:
     # OBRIGATÓRIO: segredo HS256 com no mínimo 32 bytes (ex.: openssl rand -base64 48). Sem default de propósito.
     secret: ${JWT_SECRET:}
     ttl: ${JWT_TTL:PT15M}   # access token curto; a sessão longa é o refresh token rotativo (security.refresh-dias)
+  ong:
+    # Banda da ONG pelo volume do banco de talentos (candidatos ativos): Nível 2 a partir de 50 e Nível 3 a partir de 200.
+    nivel-2-minimo: ${ONG_NIVEL_2_MINIMO:50}
+    nivel-3-minimo: ${ONG_NIVEL_3_MINIMO:200}
   admin:
     # Opcional: cria o primeiro ADMIN no startup se ainda não existir (senha com no mínimo 10 caracteres).
     email: ${ADMIN_EMAIL:}

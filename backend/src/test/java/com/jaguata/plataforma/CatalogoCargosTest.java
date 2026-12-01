@@ -3,6 +3,7 @@ package com.jaguata.plataforma;
 import com.jaguata.plataforma.domain.CatalogoCargos;
 import com.jaguata.plataforma.domain.Vaga;
 import com.jaguata.plataforma.domain.enums.NivelCargo;
+import com.jaguata.plataforma.domain.enums.Senioridade;
 import com.jaguata.plataforma.dto.Responses.DetalheVagaOng;
 import com.jaguata.plataforma.exception.RegraNegocioException;
 import com.jaguata.plataforma.service.VagaService;
@@ -78,6 +79,28 @@ class CatalogoCargosTest {
         assertDoesNotThrow(() -> VagaService.validarSalario(NivelCargo.ANALISTA, piso, teto));
         assertThrows(RegraNegocioException.class, () -> VagaService.validarSalario(NivelCargo.ANALISTA, piso - 1, teto));
         assertThrows(RegraNegocioException.class, () -> VagaService.validarSalario(NivelCargo.ANALISTA, piso, teto + 1));
+    }
+
+    @Test
+    void analistaTemTemplateEFaixaDistintosPorSenioridadeEOsDemaisCargosIgnoramNoCampo() {
+        var jr = CatalogoCargos.de(NivelCargo.ANALISTA, Senioridade.JUNIOR);
+        var pl = CatalogoCargos.de(NivelCargo.ANALISTA, Senioridade.PLENO);
+        var sr = CatalogoCargos.de(NivelCargo.ANALISTA, Senioridade.SENIOR);
+        assertTrue(jr.salarioMax() <= pl.salarioMin() && pl.salarioMax() <= sr.salarioMin(), "as faixas devem crescer sem sobrepor");
+        assertNotEquals(jr.responsabilidades(), sr.responsabilidades());
+        assertEquals(pl, CatalogoCargos.de(NivelCargo.ANALISTA));                         // sem senioridade = Pleno
+        assertEquals(pl, CatalogoCargos.de(NivelCargo.ANALISTA, null));
+        assertEquals(CatalogoCargos.de(NivelCargo.GERENTE), CatalogoCargos.de(NivelCargo.GERENTE, Senioridade.JUNIOR));
+    }
+
+    @Test
+    void validacaoDeFaixaEResponsabilidadeConsideraASenioridade() {
+        assertDoesNotThrow(() -> VagaService.validarSalario(NivelCargo.ANALISTA, Senioridade.SENIOR, 9000, 9500));
+        assertThrows(RegraNegocioException.class, () -> VagaService.validarSalario(NivelCargo.ANALISTA, Senioridade.JUNIOR, 9000, 9500));
+        var deSenior = CatalogoCargos.de(NivelCargo.ANALISTA, Senioridade.SENIOR).responsabilidades().get(0);
+        assertDoesNotThrow(() -> VagaService.validarResponsabilidades(NivelCargo.ANALISTA, Senioridade.SENIOR, List.of(deSenior)));
+        assertThrows(RegraNegocioException.class,
+                () -> VagaService.validarResponsabilidades(NivelCargo.ANALISTA, Senioridade.JUNIOR, List.of(deSenior)));
     }
 
     // ---------------------------------------------------------------- visão da ONG

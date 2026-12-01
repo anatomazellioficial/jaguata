@@ -40,10 +40,14 @@ describe("protótipo: motor de pontuação", () => {
       expect(c.salarioMin).toBeLessThan(c.salarioMax);
     }
     const v = paraCargo("ANALISTA");
-    expect(v.titulo).toBe("Analista");
+    expect(v.titulo).toBe("Analista Pleno");                                          // Analista tem três níveis; Pleno é o padrão
     expect(v.responsabilidades).toEqual(cargoDe("ANALISTA").responsabilidades);
     expect(v.responsabilidades).not.toBe(cargoDe("ANALISTA").responsabilidades);   // cópia: marcar/desmarcar não altera o catálogo
-    expect([v.salarioMin, v.salarioMax]).toEqual([3000, 7500]);
+    expect([v.salarioMin, v.salarioMax]).toEqual([4000, 6500]);
+    const jr = paraCargo("ANALISTA", "JUNIOR"); const sr = paraCargo("ANALISTA", "SENIOR");
+    expect([jr.titulo, jr.salarioMin, jr.salarioMax]).toEqual(["Analista Júnior", 2500, 4000]);
+    expect([sr.titulo, sr.salarioMin, sr.salarioMax]).toEqual(["Analista Sênior", 6500, 10000]);
+    expect(paraCargo("GERENTE", "JUNIOR").senioridade).toBeUndefined();            // só o Analista tem senioridade
   });
 
   it("a ONG vê Diretor e CEO da empresa ME como Coordenador/Gerente, com o teto de Gerente", () => {
@@ -52,6 +56,6 @@ describe("protótipo: motor de pontuação", () => {
     expect(o.titulo).toBe("Coordenador/Gerente");
     expect(o.salarioMax).toBe(cargoDe("GERENTE").salarioMax);
     expect(o.responsabilidades).toEqual(cargoDe("GERENTE").responsabilidades);
-    expect(visaoOng({ ...vaga, ...paraCargo("ANALISTA") }).titulo).toBe("Analista");
+    expect(visaoOng({ ...vaga, ...paraCargo("ANALISTA") }).titulo).toBe("Analista Pleno");
   });
 });

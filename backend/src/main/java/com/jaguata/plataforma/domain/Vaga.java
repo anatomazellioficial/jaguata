@@ -103,6 +103,11 @@ public class Vaga {
     @Column(name = "justificativa_afirmativa", length = 500)
     private String justificativaAfirmativa;
 
+    /** Só para ANALISTA (Júnior, Pleno ou Sênior); nulo nos demais cargos. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "senioridade", length = 10)
+    private Senioridade senioridade;
+
     /** Responsabilidades escolhidas no template do cargo, uma por linha. */
     @Column(name = "responsabilidades", columnDefinition = "TEXT")
     private String responsabilidades;
@@ -142,12 +147,15 @@ public class Vaga {
 
     /** A vaga aparece à ONG rebaixada (Matriz de Complexidade): o título exibido difere do cargo escolhido. */
     public boolean rebaixada() {
-        return nivelCargo != null && !nivelCargo.getRotulo().equals(tituloExibicao);
+        return (nivelCargo == NivelCargo.DIRETOR || nivelCargo == NivelCargo.CEO)
+                && !nivelCargo.getRotulo().equals(tituloExibicao);
     }
 
     private void aplicarMatrizDeComplexidade() {
         if (empresa != null && nivelCargo != null) {
-            tituloExibicao = nivelCargo.tituloExibicaoPara(empresa.getPorteReceita());
+            String base = nivelCargo.tituloExibicaoPara(empresa.getPorteReceita());
+            tituloExibicao = nivelCargo == NivelCargo.ANALISTA && senioridade != null
+                    ? base + " " + senioridade.getRotulo() : base;
         }
     }
 }

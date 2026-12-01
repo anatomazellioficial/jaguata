@@ -19,6 +19,7 @@ import com.jaguata.plataforma.service.CandidatoService.CadastrarCandidatoCommand
 import com.jaguata.plataforma.service.CandidatoService.TagInput;
 import com.jaguata.plataforma.service.ImpactoService;
 import com.jaguata.plataforma.service.MatchService;
+import com.jaguata.plataforma.service.NivelCapacidadeService;
 import com.jaguata.plataforma.service.OngService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -42,10 +43,12 @@ public class OngController {
     private final ConsultaService consulta;
 
     private final ImpactoService impacto;
+    private final NivelCapacidadeService nivelOng;
 
     public OngController(OngService ongs, CandidatoService candidatos, MatchService matches, ConsultaService consulta,
-                         ImpactoService impacto) {
+                         ImpactoService impacto, NivelCapacidadeService nivelOng) {
         this.impacto = impacto;
+        this.nivelOng = nivelOng;
         this.ongs = ongs;
         this.candidatos = candidatos;
         this.matches = matches;
@@ -137,6 +140,13 @@ public class OngController {
     @PreAuthorize("@acesso.ong(#id)")
     public Set<SetorAtuacao> atualizarSetores(@PathVariable UUID id, @Valid @RequestBody SetoresRequest req) {
         return ongs.atualizarSetores(id, req.setores());
+    }
+
+    /** Banda da ONG e quanto falta para a próxima (o nível vem do volume de candidatos ativos). */
+    @GetMapping("/{id}/capacidade")
+    @PreAuthorize("@acesso.ong(#id)")
+    public NivelCapacidadeService.Capacidade capacidade(@PathVariable UUID id) {
+        return nivelOng.consultar(id);
     }
 
     /** Fila da ONG: por padrão, os matches SUGERIDOS aguardando envio. */

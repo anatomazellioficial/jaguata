@@ -40,7 +40,7 @@ public class OngService {
         o.setCnpj(d.cnpj());
         o.setRazaoSocial(d.razaoSocial());
         o.setCnaePrincipal(d.cnaePrincipal());
-        o.setNivelCapacidade(nivel);
+        o.setNivelCapacidade(NivelCapacidade.NIVEL_1);   // toda ONG começa no Nível 1; sobe com o volume de candidatos
         o.setCep(loc.cep());
         o.setLat(loc.lat());
         o.setLng(loc.lng());

@@ -1,6 +1,7 @@
 package com.jaguata.plataforma.domain;
 
 import com.jaguata.plataforma.domain.enums.NivelCargo;
+import com.jaguata.plataforma.domain.enums.Senioridade;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -74,19 +75,52 @@ public final class CatalogoCargos {
                 "Decidir sobre investimentos, parcerias e expansão"), 25000, 80000));
     }
 
+    /** Analista tem um template por senioridade (o de {@link NivelCargo#ANALISTA} em {@link #TEMPLATES} é o Pleno). */
+    private static final Map<Senioridade, Template> ANALISTA = new EnumMap<>(Senioridade.class);
+
+    static {
+        ANALISTA.put(Senioridade.JUNIOR, new Template(List.of(
+                "Executar análises e rotinas da área com apoio de um analista mais experiente",
+                "Preparar planilhas, relatórios e bases de dados",
+                "Registrar e documentar processos e resultados",
+                "Aprender as ferramentas e o negócio com acompanhamento"), 2500, 4000));
+        ANALISTA.put(Senioridade.PLENO, new Template(TEMPLATES.get(NivelCargo.ANALISTA).responsabilidades(), 4000, 6500));
+        ANALISTA.put(Senioridade.SENIOR, new Template(List.of(
+                "Liderar análises e projetos complexos de ponta a ponta",
+                "Definir indicadores e propor melhorias estruturais nos processos",
+                "Orientar analistas júnior e pleno e revisar as entregas",
+                "Apoiar a gestão nas decisões e no planejamento da área"), 6500, 10000));
+        TEMPLATES.put(NivelCargo.ANALISTA, ANALISTA.get(Senioridade.PLENO));
+    }
+
     private CatalogoCargos() {
     }
 
+    /** Template do cargo; para Analista, o do nível Pleno (use {@link #de(NivelCargo, Senioridade)} para os demais). */
     public static Template de(NivelCargo cargo) {
         return TEMPLATES.get(cargo);
     }
 
+    /** Template do cargo na senioridade informada (ignorada fora de Analista; ausente, assume o padrão). */
+    public static Template de(NivelCargo cargo, Senioridade senioridade) {
+        if (cargo != NivelCargo.ANALISTA) return TEMPLATES.get(cargo);
+        return ANALISTA.get(senioridade == null ? Senioridade.PADRAO : senioridade);
+    }
+
     /** Limites aceitos para a faixa informada pela empresa (referência com folga). */
     public static int limiteInferior(NivelCargo cargo) {
-        return (int) Math.floor(de(cargo).salarioMin() * FOLGA_INFERIOR);
+        return limiteInferior(cargo, null);
     }
 
     public static int limiteSuperior(NivelCargo cargo) {
-        return (int) Math.ceil(de(cargo).salarioMax() * FOLGA_SUPERIOR);
+        return limiteSuperior(cargo, null);
+    }
+
+    public static int limiteInferior(NivelCargo cargo, Senioridade senioridade) {
+        return (int) Math.floor(de(cargo, senioridade).salarioMin() * FOLGA_INFERIOR);
+    }
+
+    public static int limiteSuperior(NivelCargo cargo, Senioridade senioridade) {
+        return (int) Math.ceil(de(cargo, senioridade).salarioMax() * FOLGA_SUPERIOR);
     }
 }

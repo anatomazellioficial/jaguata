@@ -1,0 +1,29 @@
+# Backend no Render (Blueprint). Banco: Supabase. Frontend: Vercel. Veja o README ("Produção").
+# Segredos (sync: false) são preenchidos no painel do Render, nunca aqui.
+services:
+  - type: web
+    name: jaguata-backend
+    runtime: docker
+    region: oregon            # plano gratuito: Oregon, Frankfurt, Singapore ou Ohio (não há São Paulo)
+    plan: free                # dorme após 15 min sem tráfego; use "starter" em produção
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC     # o plano gratuito tem 512 MB
+      - key: JWT_SECRET
+        generateValue: true                                  # segredo HS256 (mínimo de 32 bytes), gerado pelo Render
+      - key: DB_URL                                          # jdbc:postgresql://<pooler>:5432/postgres?sslmode=require&currentSchema=public,extensions
+        sync: false
+      - key: DB_USER                                         # postgres.<ref-do-projeto>
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: APP_BASE_URL                                    # endereço público do FRONTEND (links dos e-mails)
+        sync: false

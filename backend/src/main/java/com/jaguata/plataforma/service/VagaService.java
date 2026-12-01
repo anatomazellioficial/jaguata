@@ -9,6 +9,7 @@ import com.jaguata.plataforma.domain.enums.GrupoPrioritario;
 import com.jaguata.plataforma.domain.enums.ModeloTrabalho;
 import com.jaguata.plataforma.domain.enums.NivelCargo;
 import com.jaguata.plataforma.domain.enums.RegimeContratacao;
+import com.jaguata.plataforma.domain.enums.Senioridade;
 import com.jaguata.plataforma.domain.enums.StatusMatch;
 import com.jaguata.plataforma.domain.enums.StatusVaga;
 import com.jaguata.plataforma.domain.enums.TipoContrato;
@@ -50,13 +51,14 @@ public class VagaService {
             String justificativaAfirmativa,
             List<String> responsabilidades,
             Integer salarioMin,
-            Integer salarioMax) {
+            Integer salarioMax,
+            Senioridade senioridade) {
 
         /** Vaga sem requisitos adicionais (atalho usado em testes e integrações simples). */
         public CriarVagaCommand(NivelCargo nivelCargo, TipoContrato tipoContrato, ModeloTrabalho modeloTrabalho,
                                 String cepAtuacao, double lat, double lng) {
             this(nivelCargo, tipoContrato, modeloTrabalho, cepAtuacao, lat, lng, null, null, null, null, null,
-                    null, null, null);
+                    null, null, null, null);
         }
     }
 
@@ -115,8 +117,12 @@ public class VagaService {
         vaga.setSkills(normalizarSkills(cmd.skills()));
         vaga.setGruposPrioritarios(new LinkedHashSet<>(grupos));
         vaga.setJustificativaAfirmativa(grupos.isEmpty() ? null : justificativa);
-        vaga.definirResponsabilidades(validarResponsabilidades(cmd.nivelCargo(), cmd.responsabilidades()));
-        validarSalario(cmd.nivelCargo(), cmd.salarioMin(), cmd.salarioMax());
+        // a senioridade só existe para Analista (ausente = Pleno); nos demais cargos é ignorada
+        Senioridade sen = cmd.nivelCargo() == NivelCargo.ANALISTA
+                ? (cmd.senioridade() == null ? Senioridade.PADRAO : cmd.senioridade()) : null;
+        vaga.setSenioridade(sen);
+        vaga.definirResponsabilidades(validarResponsabilidades(cmd.nivelCargo(), sen, cmd.responsabilidades()));
+        validarSalario(cmd.nivelCargo(), sen, cmd.salarioMin(), cmd.salarioMax());
         vaga.setSalarioMin(cmd.salarioMin());
         vaga.setSalarioMax(cmd.salarioMax());
         return grupos;
@@ -127,7 +133,11 @@ public class VagaService {
      * Lista vazia = todas as do template; a ordem do template é preservada.
      */
     public static List<String> validarResponsabilidades(NivelCargo cargo, List<String> escolhidas) {
-        List<String> template = CatalogoCargos.de(cargo).responsabilidades();
+        return validarResponsabilidades(cargo, null, escolhidas);
+    }
+
+    public static List<String> validarResponsabilidades(NivelCargo cargo, Senioridade sen, List<String> escolhidas) {
+        List<String> template = CatalogoCargos.de(cargo, sen).responsabilidades();
         if (escolhidas == null || escolhidas.isEmpty()) return template;
         Set<String> chaves = escolhidas.stream().map(TextoUtil::chave).collect(Collectors.toSet());
         Set<String> validas = template.stream().map(TextoUtil::chave).collect(Collectors.toSet());
@@ -139,6 +149,10 @@ public class VagaService {
 
     /** A faixa é opcional (os dois valores juntos), coerente e dentro da folga em torno da referência do cargo. */
     public static void validarSalario(NivelCargo cargo, Integer min, Integer max) {
+        validarSalario(cargo, null, min, max);
+    }
+
+    public static void validarSalario(NivelCargo cargo, Senioridade sen, Integer min, Integer max) {
         if (min == null && max == null) return;
         if (min == null || max == null) {
             throw new RegraNegocioException("Informe a faixa salarial completa (mínimo e máximo) ou deixe os dois em branco.");
@@ -146,12 +160,13 @@ public class VagaService {
         if (min > max) {
             throw new RegraNegocioException("O salário mínimo não pode ser maior que o máximo.");
         }
-        int piso = CatalogoCargos.limiteInferior(cargo);
-        int teto = CatalogoCargos.limiteSuperior(cargo);
+        int piso = CatalogoCargos.limiteInferior(cargo, sen);
+        int teto = CatalogoCargos.limiteSuperior(cargo, sen);
         if (min < piso || max > teto) {
-            throw new RegraNegocioException("Para " + cargo.getRotulo() + ", a faixa salarial deve ficar entre R$ "
-                    + piso + " e R$ " + teto + " (a referência é de R$ " + CatalogoCargos.de(cargo).salarioMin()
-                    + " a R$ " + CatalogoCargos.de(cargo).salarioMax() + ").");
+            String nome = cargo == NivelCargo.ANALISTA && sen != null ? cargo.getRotulo() + " " + sen.getRotulo() : cargo.getRotulo();
+            throw new RegraNegocioException("Para " + nome + ", a faixa salarial deve ficar entre R$ "
+                    + piso + " e R$ " + teto + " (a referência é de R$ " + CatalogoCargos.de(cargo, sen).salarioMin()
+                    + " a R$ " + CatalogoCargos.de(cargo, sen).salarioMax() + ").");
         }
     }
 

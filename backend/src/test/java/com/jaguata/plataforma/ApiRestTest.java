@@ -167,6 +167,26 @@ class ApiRestTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ENTREVISTA"));
     }
 
+    // ---------- produção: saúde pública e RLS ----------
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void saudeEPublicaELeveEResponde200ComOBancoNoAr() throws Exception {
+        call(HttpMethod.GET, "/api/health", null, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ok"));
+    }
+
+    @Test
+    void todasAsTabelasDoSchemaPublicTemRlsLigada() {
+        // hospedagens como o Supabase expõem o schema public por uma API de dados: sem RLS, a chave pública leria tudo
+        java.util.List<String> semRls = jdbc.queryForList("""
+                select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity
+                   and c.relname not in ('spatial_ref_sys', 'flyway_schema_history')
+                """, String.class);
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), semRls, "tabelas sem Row Level Security");
+    }
+
     // ---------- chancela da ONG: referência técnica e comportamental no envio ----------
     /** Cria ONG verificada com um candidato e uma vaga com uma sugestão; devolve (ong, empresa, matchId, vagaId). */
     record Cenario(Conta ong, Conta empresa, String match, String vaga, String candidato) {
@@ -273,9 +293,55 @@ class ApiRestTest {
         call(HttpMethod.GET, "/api/cardapio/cargos", null, e.token())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(9)))
-                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].salarioMin").value(3000))
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].salarioMin").value(4000))      // Pleno é o padrão
                 .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].responsabilidades[0]").isNotEmpty())
-                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].limiteMax").value(15000));
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].limiteMax").value(13000))
+                // Analista traz um template por senioridade; os demais cargos não
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].senioridades[0].codigo").value("JUNIOR"))
+                .andExpect(jsonPath("$[?(@.codigo=='ANALISTA')].senioridades[2].salarioMax").value(10000))
+                .andExpect(jsonPath("$[?(@.codigo=='GERENTE')].senioridades", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$[?(@.codigo=='GERENTE')].senioridades[0]", org.hamcrest.Matchers.hasSize(0)));
+    }
+
+    // ---------- Analista em três níveis ----------
+    static String vagaAnalista(String extra) {
+        return "{\"nivelCargo\":\"ANALISTA\",\"tipoContrato\":\"FIXO\",\"modeloTrabalho\":\"PRESENCIAL\",\"cepAtuacao\":\"01001000\"" + extra + "}";
+    }
+
+    @Test
+    void analistaSemSenioridadeVirPlenoEComSenioridadeTemTituloETemplateProprios() throws Exception {
+        Conta e = registrarEmpresaME();
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", vagaAnalista(""), e.token())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senioridade").value("PLENO"))
+                .andExpect(jsonPath("$.tituloExibicao").value("Analista Pleno"));
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", vagaAnalista(",\"senioridade\":\"JUNIOR\",\"salarioMin\":2500,\"salarioMax\":4000"), e.token())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.senioridade").value("JUNIOR"))
+                .andExpect(jsonPath("$.tituloExibicao").value("Analista Júnior"))
+                .andExpect(jsonPath("$.responsabilidades[0]").value("Executar análises e rotinas da área com apoio de um analista mais experiente"));
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", vagaAnalista(",\"senioridade\":\"SENIOR\""), e.token())
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.tituloExibicao").value("Analista Sênior"));
+    }
+
+    @Test
+    void faixaEResponsabilidadeSeguemASenioridadeEOutrosCargosIgnoramNoCampo() throws Exception {
+        Conta e = registrarEmpresaME();
+        // R$ 9.000 a 9.500 serve para Sênior, mas está fora da folga de Júnior
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", vagaAnalista(",\"senioridade\":\"SENIOR\",\"salarioMin\":9000,\"salarioMax\":9500"), e.token())
+                .andExpect(status().isCreated());
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", vagaAnalista(",\"senioridade\":\"JUNIOR\",\"salarioMin\":9000,\"salarioMax\":9500"), e.token())
+                .andExpect(status().isUnprocessableEntity());
+        // responsabilidade de outro nível não vale
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas",
+                vagaAnalista(",\"senioridade\":\"JUNIOR\",\"responsabilidades\":[\"Liderar análises e projetos complexos de ponta a ponta\"]"), e.token())
+                .andExpect(status().isUnprocessableEntity());
+        // senioridade em cargo que não é Analista é ignorada
+        call(HttpMethod.POST, "/api/empresas/" + e.id() + "/vagas", """
+                {"nivelCargo":"GERENTE","tipoContrato":"FIXO","modeloTrabalho":"PRESENCIAL","cepAtuacao":"01001000","senioridade":"JUNIOR"}
+                """, e.token())
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.senioridade").doesNotExist())
+                .andExpect(jsonPath("$.tituloExibicao").value("Gerente"));
     }
 
     @Test

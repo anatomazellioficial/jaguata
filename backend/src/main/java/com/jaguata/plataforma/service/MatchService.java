@@ -7,6 +7,7 @@ import com.jaguata.plataforma.domain.Candidato;
 import com.jaguata.plataforma.domain.CandidatoTag;
 import com.jaguata.plataforma.domain.Match;
 import com.jaguata.plataforma.domain.Vaga;
+import com.jaguata.plataforma.domain.enums.NivelCapacidade;
 import com.jaguata.plataforma.domain.enums.CategoriaTag;
 import com.jaguata.plataforma.domain.enums.Escolaridade;
 import com.jaguata.plataforma.domain.enums.GrupoPrioritario;
@@ -172,11 +173,20 @@ public class MatchService {
                 .toList();
         List<Match> novos = new java.util.ArrayList<>();
         if (opcoes.distribuirPorOng()) {
-            // uma ONG de cada vez (a que tem o melhor candidato primeiro), sempre o melhor que ainda resta dela
-            Map<UUID, java.util.ArrayDeque<Match>> filas = new java.util.LinkedHashMap<>();
+            // uma ONG de cada vez, sempre o melhor candidato que ainda resta dela. Pool de ONGs: as MENORES (nível de
+            // capacidade mais baixo) abrem cada rodada, para a cota não ficar toda com as maiores; no mesmo nível,
+            // vale a ordem do melhor candidato.
+            Map<UUID, java.util.ArrayDeque<Match>> porOng = new java.util.LinkedHashMap<>();
+            Map<UUID, NivelCapacidade> nivelDaOng = new java.util.HashMap<>();
             for (Candidatado x : ordenados) {
-                filas.computeIfAbsent(x.match().getOng().getId(), k -> new java.util.ArrayDeque<>()).add(x.match());
+                UUID ongId = x.match().getOng().getId();
+                nivelDaOng.putIfAbsent(ongId, x.match().getOng().getNivelCapacidade());
+                porOng.computeIfAbsent(ongId, k -> new java.util.ArrayDeque<>()).add(x.match());
             }
+            Map<UUID, java.util.ArrayDeque<Match>> filas = new java.util.LinkedHashMap<>();
+            porOng.entrySet().stream()
+                    .sorted(Comparator.comparing(e -> nivelDaOng.get(e.getKey())))     // estável: mantém a ordem do melhor candidato
+                    .forEach(e -> filas.put(e.getKey(), e.getValue()));
             while (novos.size() < limite && !filas.isEmpty()) {
                 java.util.Iterator<java.util.ArrayDeque<Match>> it = filas.values().iterator();
                 while (it.hasNext() && novos.size() < limite) {

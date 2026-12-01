@@ -13,7 +13,7 @@ import { MailCheck } from "lucide-react";
 function RegistroForm() {
   const params = useSearchParams();
   const [tipo, setTipo] = useState<"empresa" | "ong">(params.get("tipo") === "ong" ? "ong" : "empresa");
-  const [f, setF] = useState({ email: "", senha: "", cnpj: "", nivelCapacidade: "NIVEL_1" });
+  const [f, setF] = useState({ email: "", senha: "", cnpj: "" });
   const [aceite, setAceite] = useState(false);
   const [cnpjOk, setCnpjOk] = useState(false);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -36,7 +36,6 @@ function RegistroForm() {
         method: "POST",
         body: {
           email: f.email, senha: f.senha, cnpj: f.cnpj, aceiteTermos: aceite,
-          ...(tipo === "ong" ? { nivelCapacidade: f.nivelCapacidade } : {}),
         },
       });
       setConcluido(f.email);   // o login só é liberado depois de confirmar o e-mail
@@ -99,10 +98,10 @@ function RegistroForm() {
           {tipo === "ong" && (
             <motion.div key="nivel" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
               className="space-y-4 overflow-hidden">
-              <Select label="Nível de capacidade" value={f.nivelCapacidade} onChange={set("nivelCapacidade")}>
-                <option value="NIVEL_1">Nível 1</option><option value="NIVEL_2">Nível 2</option><option value="NIVEL_3">Nível 3</option>
-              </Select>
-              <Notice kind="info">Sua ONG entra como “não verificada” e só participa de matches após a verificação da equipe.</Notice>
+              <Notice kind="info">
+                Sua ONG entra como “não verificada” e só participa de matches após a verificação da equipe. O nível (1, 2 ou 3) é
+                calculado pelo tamanho do seu banco de talentos: você não precisa escolher.
+              </Notice>
             </motion.div>
           )}
         </AnimatePresence>

@@ -40,7 +40,8 @@ public final class Requests {
             @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(min = 10, max = 72, message = "Senha deve ter de 10 a 72 caracteres") String senha,
             @NotBlank @Size(max = 18) String cnpj,
-            @NotNull NivelCapacidade nivelCapacidade,
+            /** Ignorado: o nível é calculado pelo volume do banco de talentos (aceito só por compatibilidade). */
+            NivelCapacidade nivelCapacidade,
             @AssertTrue(message = "É necessário aceitar os Termos de Uso e a Política de Privacidade.") boolean aceiteTermos) {
     }
 
@@ -121,7 +122,9 @@ public final class Requests {
             @Size(max = 10) List<@NotBlank @Size(max = 200) String> responsabilidades,
             /** Faixa salarial mensal (R$): os dois juntos ou nenhum. */
             @Min(1) @Max(1_000_000) Integer salarioMin,
-            @Min(1) @Max(1_000_000) Integer salarioMax) {
+            @Min(1) @Max(1_000_000) Integer salarioMax,
+            /** Só para Analista (Júnior, Pleno ou Sênior); ausente = Pleno. Ignorada nos outros cargos. */
+            Senioridade senioridade) {
     }
 
     public record SetoresRequest(@NotNull @Size(max = 15) Set<SetorAtuacao> setores) {

@@ -53,7 +53,7 @@ public class EmpresaController {
         return VagaResponse.from(vagas.criar(id, new CriarVagaCommand(req.nivelCargo(), req.tipoContrato(),
                 req.modeloTrabalho(), loc.cep(), loc.lat(), loc.lng(), req.escolaridadeMinima(), req.regime(),
                 req.skills(), req.gruposPrioritarios(), req.justificativaAfirmativa(), req.responsabilidades(),
-                req.salarioMin(), req.salarioMax())));
+                req.salarioMin(), req.salarioMax(), req.senioridade())));
     }
 
     /** Cria várias vagas iguais de uma vez (até 20); cada uma tem o seu próprio funil. */
@@ -68,7 +68,7 @@ public class EmpresaController {
             criadas.add(VagaResponse.from(vagas.criar(id, new CriarVagaCommand(v.nivelCargo(), v.tipoContrato(),
                     v.modeloTrabalho(), loc.cep(), loc.lat(), loc.lng(), v.escolaridadeMinima(), v.regime(),
                     v.skills(), v.gruposPrioritarios(), v.justificativaAfirmativa(), v.responsabilidades(),
-                    v.salarioMin(), v.salarioMax()))));
+                    v.salarioMin(), v.salarioMax(), v.senioridade()))));
         }
         return criadas;
     }

@@ -72,13 +72,14 @@ public final class Responses {
                                String cepAtuacao, StatusVaga status,
                                Escolaridade escolaridadeMinima, RegimeContratacao regime, List<String> skills,
                                List<GrupoPrioritario> gruposPrioritarios, String justificativaAfirmativa,
-                               List<String> responsabilidades, Integer salarioMin, Integer salarioMax) {
+                               List<String> responsabilidades, Integer salarioMin, Integer salarioMax,
+                               Senioridade senioridade) {
         public static VagaResponse from(Vaga v) {
             return new VagaResponse(v.getId(), v.getEmpresa().getId(), v.getNivelCargo(), v.getTituloExibicao(),
                     v.getTipoContrato(), v.getModeloTrabalho(), v.getCepAtuacao(), v.getStatus(),
                     v.getEscolaridadeMinima(), v.getRegime(), List.copyOf(v.getSkills()),
                     List.copyOf(v.getGruposPrioritarios()), v.getJustificativaAfirmativa(),
-                    v.listaResponsabilidades(), v.getSalarioMin(), v.getSalarioMax());
+                    v.listaResponsabilidades(), v.getSalarioMin(), v.getSalarioMax(), v.getSenioridade());
         }
     }
 
@@ -223,11 +224,25 @@ public final class Responses {
 
     /** Item do cardápio com o template do cargo: responsabilidades sugeridas e faixa salarial de referência. */
     public record CargoResponse(NivelCargo codigo, String rotulo, List<String> responsabilidades,
-                                int salarioMin, int salarioMax, int limiteMin, int limiteMax) {
+                                int salarioMin, int salarioMax, int limiteMin, int limiteMax,
+                                List<SenioridadeResponse> senioridades) {
         public static CargoResponse de(NivelCargo c) {
             var t = com.jaguata.plataforma.domain.CatalogoCargos.de(c);
+            // Analista traz um template por senioridade (os campos de cima são os do nível padrão, Pleno)
+            List<SenioridadeResponse> sens = c != NivelCargo.ANALISTA ? List.of()
+                    : java.util.Arrays.stream(Senioridade.values()).map(s -> SenioridadeResponse.de(c, s)).toList();
             return new CargoResponse(c, c.getRotulo(), t.responsabilidades(), t.salarioMin(), t.salarioMax(),
-                    com.jaguata.plataforma.domain.CatalogoCargos.limiteInferior(c), com.jaguata.plataforma.domain.CatalogoCargos.limiteSuperior(c));
+                    com.jaguata.plataforma.domain.CatalogoCargos.limiteInferior(c), com.jaguata.plataforma.domain.CatalogoCargos.limiteSuperior(c), sens);
+        }
+    }
+
+    /** Template de uma senioridade do Analista. */
+    public record SenioridadeResponse(Senioridade codigo, String rotulo, List<String> responsabilidades,
+                                      int salarioMin, int salarioMax, int limiteMin, int limiteMax) {
+        public static SenioridadeResponse de(NivelCargo c, Senioridade s) {
+            var t = com.jaguata.plataforma.domain.CatalogoCargos.de(c, s);
+            return new SenioridadeResponse(s, s.getRotulo(), t.responsabilidades(), t.salarioMin(), t.salarioMax(),
+                    com.jaguata.plataforma.domain.CatalogoCargos.limiteInferior(c, s), com.jaguata.plataforma.domain.CatalogoCargos.limiteSuperior(c, s));
         }
     }
 

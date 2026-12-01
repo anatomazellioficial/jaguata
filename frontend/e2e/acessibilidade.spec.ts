@@ -154,6 +154,11 @@ for (const vp of [{ nome: "desktop", w: 1280, h: 900 }, { nome: "celular", w: 37
       await dlg.getByText("Vaga afirmativa").click();
       await varrer(page, "/empresa (nova vaga, afirmativa)", vp.nome);
       await page.keyboard.press("Escape");
+      await page.getByRole("tab", { name: "Aprender" }).click();
+      await varrer(page, "/empresa (Aprender)", vp.nome);
+      await page.getByRole("button", { name: /Retenção de talentos/ }).click();
+      await page.getByRole("heading", { name: "Roteiros e modelos" }).waitFor();
+      await varrer(page, "/empresa (Aprender, guia aberto)", vp.nome);
       await page.getByRole("tab", { name: "Impacto" }).click();
       await varrer(page, "/empresa (Impacto)", vp.nome);
       await page.goto("/conta");
@@ -168,7 +173,7 @@ for (const vp of [{ nome: "desktop", w: 1280, h: 900 }, { nome: "celular", w: 37
       await page.waitForURL(/\/admin/);
       await varrer(page, "/admin", vp.nome);
       await page.goto("/conta");
-      await expect(page.getByText("Verificação em duas etapas")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Verificação em duas etapas" })).toBeVisible();
       await varrer(page, "/conta (admin, 2FA)", vp.nome);
     });
   });

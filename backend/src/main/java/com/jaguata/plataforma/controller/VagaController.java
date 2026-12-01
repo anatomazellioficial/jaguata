@@ -74,7 +74,7 @@ public class VagaController {
         return VagaResponse.from(vagas.atualizar(id, new CriarVagaCommand(req.nivelCargo(), req.tipoContrato(),
                 req.modeloTrabalho(), loc.cep(), loc.lat(), loc.lng(), req.escolaridadeMinima(), req.regime(),
                 req.skills(), req.gruposPrioritarios(), req.justificativaAfirmativa(), req.responsabilidades(),
-                req.salarioMin(), req.salarioMax())));
+                req.salarioMin(), req.salarioMax(), req.senioridade())));
     }
 
     @DeleteMapping("/vagas/{id}")

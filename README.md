@@ -20,6 +20,7 @@ Plataforma de *matchmaking* B2B que conecta **empresas** (foco em PMEs) a **ONGs
 - [SEO, metadados e ícones](#seo-metadados-e-ícones)
 - [Acessibilidade e desempenho](#acessibilidade-e-desempenho)
 - [Protótipo para apresentações](#protótipo-para-apresentações)
+- [Produção: Supabase, Render e Vercel](#produção-supabase-render-e-vercel)
 - [Segurança](#segurança)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações conhecidas e próximos passos](#limitações-conhecidas-e-próximos-passos)
@@ -33,6 +34,9 @@ Plataforma de *matchmaking* B2B que conecta **empresas** (foco em PMEs) a **ONGs
 | **Dados oficiais não são digitados**: razão social, CNAE, porte, endereço e coordenadas vêm da Receita e do CEP | `AuthService` + `ConsultaService` |
 | **Só CNPJ ativo** pode se cadastrar | situação cadastral na Receita |
 | **Cardápio de cargos fechado**: Aprendiz, Estagiário, Trainee, Assistente, Analista, Coordenador, Gerente, Diretor, CEO | `enum` no banco, na API e no frontend |
+| **Analista em 3 níveis** (Júnior, Pleno, Sênior), cada um com o seu template e a sua faixa salarial | `Senioridade`, `CatalogoCargos.de(cargo, senioridade)` |
+| **Nível da ONG (1, 2, 3) pelo volume** do banco de talentos, recalculado a cada cadastro/anonimização/exclusão; as ONGs menores abrem a distribuição em lote | `NivelCapacidadeService`, `GET /api/ongs/{id}/capacidade` |
+| **Módulo Educativo** para a empresa: guias de RH (onboarding 30-60-90, retenção, sucessão e integração de pessoas indicadas por ONGs) com checklist salvo no navegador | `frontend/src/lib/educativo.ts`, aba **Aprender** |
 | **Chancela da ONG**: ao enviar o candidato, a ONG escreve a **referência técnica e a comportamental** (obrigatórias); a empresa as lê com o nome da ONG | `MatchService.avancar`, [veja abaixo](#chancela-da-ong-referência-técnica-e-comportamental) |
 | **Templates do cardápio**: ao escolher o cargo, a vaga carrega as **responsabilidades** (a empresa marca e desmarca, sem texto livre) e uma **faixa salarial de referência** (editável dentro de uma folga) | `CatalogoCargos`, `GET /api/cardapio/cargos`, [veja abaixo](#templates-de-cargo-responsabilidades-e-faixa-salarial) |
 | **Matriz de Complexidade**: MEI/ME/EPP que abrem "Diretor" ou "CEO" são exibidas à ONG como *Coordenador/Gerente* | `NivelCargo.tituloExibicaoPara` |
@@ -177,7 +181,19 @@ Cada cargo do cardápio tem um template em `domain/CatalogoCargos.java` (e a có
 - **Visão da ONG:** `GET /api/ongs/{id}/matches` traz `vaga: { responsabilidades, salarioMin, salarioMax }`. Numa vaga **rebaixada** pela Matriz de Complexidade (Diretor/CEO de MEI/ME/EPP), a ONG vê o template e o **teto de Gerente**, nunca o de Diretor/CEO, para não expor a remuneração real da empresa.
 - **Banco:** migration `V8` (`vagas.responsabilidades`, `salario_min`, `salario_max`, com `CHECK` de coerência).
 
-> **Atenção:** as faixas são **referências de mercado para PMEs**, não uma tabela oficial. Revise-as com a área de RH ou uma pesquisa salarial antes de usar em produção e atualize num lugar só (`CatalogoCargos`). Analista é um único nível; a divisão em Júnior/Pleno/Sênior ainda não existe.
+**Analista em três níveis:** o cargo "Analista" tem `senioridade` (`JUNIOR`, `PLENO` ou `SENIOR`), cada uma com **responsabilidades e faixa próprias** (Júnior R$ 2.500 a 4.000, Pleno R$ 4.000 a 6.500, Sênior R$ 6.500 a 10.000 de referência). Na API o campo é opcional (ausente = Pleno) e ignorado nos outros cargos; o título exibido vira "Analista Júnior/Pleno/Sênior". `GET /api/cardapio/cargos` traz um `senioridades[]` no Analista. Banco: migration `V10` (coluna `senioridade` com `CHECK`; as vagas de Analista anteriores viraram Pleno).
+
+> **Atenção:** as faixas são **referências de mercado para PMEs**, não uma tabela oficial. Revise-as com a área de RH ou uma pesquisa salarial antes de usar em produção e atualize num lugar só (`CatalogoCargos`).
+
+## Nível (banda) da ONG e o pool de ONGs
+
+A banda da ONG é **calculada pelo sistema** a partir dos candidatos ativos (sem os anonimizados): **Nível 1** abaixo de 50, **Nível 2** de 50 a 199 e **Nível 3** a partir de 200. Os limiares são configuráveis (`ONG_NIVEL_2_MINIMO` e `ONG_NIVEL_3_MINIMO`). Toda ONG começa no Nível 1; o campo `nivelCapacidade` do cadastro é aceito só por compatibilidade e **ignorado**. O nível é recalculado a cada cadastro, anonimização e exclusão de candidato, e o painel da ONG mostra o nível e quanto falta para o próximo (`GET /api/ongs/{id}/capacidade`).
+
+**Pool de ONGs (busca em lote com `distribuir=true`):** as sugestões são repartidas entre as ONGs em rodadas, uma de cada vez, e as **menores abrem cada rodada**: com uma cota curta, ela não fica toda com as ONGs maiores. Dentro do mesmo nível, vale o melhor candidato. Banco: migration `V11` recalcula as ONGs existentes.
+
+## Módulo Educativo
+
+A aba **Aprender** da empresa traz quatro guias de RH (conteúdo estático em `frontend/src/lib/educativo.ts`, sem depender do backend): **Onboarding 30-60-90**, **Retenção de talentos**, **Planejamento de sucessão** e **Integrando pessoas indicadas por ONGs**. Cada guia tem passo a passo em checklist (o progresso fica salvo no navegador, em `localStorage`), roteiros copiáveis, indicadores com a fórmula e cuidados (inclusive de privacidade). É conteúdo de referência: não substitui orientação jurídica, contábil ou de saúde e segurança do trabalho.
 
 ## Matching e filtros
 
@@ -373,6 +389,41 @@ O painel **Roteiro** (à direita; no celular, a faixa "passo atual" no topo) con
 **Roteiro sugerido (3 minutos):** siga o Roteiro de cima a baixo clicando em *Ir para o passo N*; use **Preencher exemplo** nos passos 3 e 4; no 5, abra o *Por quê?* na empresa e depois na ONG para mostrar a diferença de visibilidade; feche no 8.
 
 Onde está: `frontend/src/demo/` (dados e motor de pontuação simplificado, com os mesmos critérios e pesos do Score v2; `DemoApp.tsx`) e `frontend/src/app/demo/` (a rota, com `noindex` e fora do sitemap). Não altera nem depende de nenhuma tela real, exceto por reaproveitar os componentes de `components/ui.tsx`. A varredura de acessibilidade (axe) também percorre o protótipo.
+
+## Produção: Supabase, Render e Vercel
+
+| Peça | Onde | Observação |
+|---|---|---|
+| Banco (PostgreSQL + PostGIS) | **Supabase**, projeto `jaguata`, região São Paulo (`sa-east-1`) | Data API desligada: o banco só é acessado pelo backend |
+| Backend (Spring Boot) | **Render**, web service Docker (`render.yaml`) | O Supabase não executa o backend Java |
+| Frontend (Next.js) | **Vercel**, com `BACKEND_URL` apontando para o Render | Veja "Demonstração" abaixo |
+| E-mail | Um serviço SMTP (Resend, Brevo…) | O Supabase não envia e-mail da aplicação; o Mailpit é só de desenvolvimento |
+
+**Banco (Supabase).** Passos feitos uma vez:
+
+1. Criar o projeto (região São Paulo, **Enable Data API desligado**, RLS automática ligada).
+2. No *SQL Editor*, ativar o PostGIS no schema `extensions`: `create extension if not exists postgis with schema extensions;`. (A migration `V1` usa `CREATE EXTENSION IF NOT EXISTS`, então ela não recria.)
+3. Conectar pelo **Session pooler** (porta 5432). A conexão direta do Supabase usa só IPv6, e o pooler transacional (6543) não serve ao Flyway.
+
+Variáveis do backend (Render, em *Environment*; os segredos você preenche no painel, nunca no repositório):
+
+| Variável | Valor |
+|---|---|
+| `DB_URL` | `jdbc:postgresql://aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require&currentSchema=public,extensions` |
+| `DB_USER` | `postgres.<referência do projeto>` |
+| `DB_PASSWORD` | a senha do banco definida na criação do projeto (**segredo**) |
+| `JWT_SECRET` | gerado pelo Render (`generateValue`) |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | primeiro administrador (**segredo**) |
+| `APP_BASE_URL` | endereço público do frontend (links dos e-mails) |
+| `SPRING_MAIL_*`, `MAIL_FROM` | SMTP real (veja a tabela de variáveis) |
+
+- O `currentSchema=public,extensions` faz as funções e tipos do PostGIS (que ficam em `extensions`) serem encontrados.
+- A migration `V12` liga a **Row Level Security** em todas as tabelas e retira os privilégios de `anon` e `authenticated`: se alguém ligar a Data API por engano, as tabelas continuam fechadas. O backend conecta como dono das tabelas e ignora a RLS. Tabelas criadas em migrations futuras devem repetir `ENABLE ROW LEVEL SECURITY`.
+- Se a senha tiver caracteres especiais, faça o *percent-encode* dela na `DB_URL`; no Render ela vai separada em `DB_PASSWORD`, sem essa necessidade.
+
+**Backend (Render).** `render.yaml` na raiz descreve o serviço (Docker, `healthCheckPath: /api/health`, `PORT` dinâmico). No Render: *New → Blueprint*, escolha este repositório e preencha as variáveis marcadas como segredo. O plano gratuito **dorme após 15 minutos sem tráfego** e tem 512 MB (o JVM é limitado por `JAVA_TOOL_OPTIONS`); em produção use um plano pago. O plano gratuito não tem região no Brasil (usamos Oregon), então o backend fala com o banco de São Paulo a uma latência maior: para produção, prefira uma região próxima (o plano `starter` permite escolher).
+
+**Plano Free do Supabase.** 500 MB de banco e o projeto é **pausado após 1 semana sem atividade**; para produção, use o plano Pro.
 
 ## Segurança
 
