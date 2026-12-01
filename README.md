@@ -417,9 +417,12 @@ Variáveis do backend (Render, em *Environment*; os segredos você preenche no p
 | `APP_BASE_URL` | endereço público do frontend (links dos e-mails) |
 | `SPRING_MAIL_*`, `MAIL_FROM` | SMTP real (veja a tabela de variáveis) |
 
+- **Baseline do Flyway:** a opção "RLS automática" do Supabase cria uma função (`rls_auto_enable`) em `public`, então o Flyway considera o schema "não vazio" e recusa migrar sem histórico (`Found non-empty schema(s) "public" but no schema history table`). O `render.yaml` define `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` e `SPRING_FLYWAY_BASELINE_VERSION=0`: o Flyway marca o histórico na versão 0 e aplica a V1 em diante. (Com a versão de baseline em `0`, nenhuma migration é pulada.)
 - O `currentSchema=public,extensions` faz as funções e tipos do PostGIS (que ficam em `extensions`) serem encontrados.
 - A migration `V12` liga a **Row Level Security** em todas as tabelas e retira os privilégios de `anon` e `authenticated`: se alguém ligar a Data API por engano, as tabelas continuam fechadas. O backend conecta como dono das tabelas e ignora a RLS. Tabelas criadas em migrations futuras devem repetir `ENABLE ROW LEVEL SECURITY`.
 - Se a senha tiver caracteres especiais, faça o *percent-encode* dela na `DB_URL`; no Render ela vai separada em `DB_PASSWORD`, sem essa necessidade.
+
+**Endereços de produção.** Backend: <https://jaguata-backend.onrender.com> (`/api/health`). Frontend: <https://jaguata.vercel.app>.
 
 **Backend (Render).** `render.yaml` na raiz descreve o serviço (Docker, `healthCheckPath: /api/health`, `PORT` dinâmico). No Render: *New → Blueprint*, escolha este repositório e preencha as variáveis marcadas como segredo. O plano gratuito **dorme após 15 minutos sem tráfego** e tem 512 MB (o JVM é limitado por `JAVA_TOOL_OPTIONS`); em produção use um plano pago. O plano gratuito não tem região no Brasil (usamos Oregon), então o backend fala com o banco de São Paulo a uma latência maior: para produção, prefira uma região próxima (o plano `starter` permite escolher).
 
