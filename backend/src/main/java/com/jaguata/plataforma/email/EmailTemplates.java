@@ -111,6 +111,27 @@ public class EmailTemplates {
                 """.formatted(base, base));
     }
 
+    public Mensagem contaSuspensa() {
+        return new Mensagem("Sua conta Jaguatá foi suspensa", """
+                Olá!
+
+                O seu acesso à Jaguatá foi suspenso pela administração da plataforma e você foi desconectado(a).
+                Se acha que foi um engano, responda a este e-mail ou entre em contato com a nossa equipe.
+
+                Equipe Jaguatá
+                """);
+    }
+
+    public Mensagem contaReativada() {
+        return new Mensagem("Sua conta Jaguatá foi reativada", """
+                Olá!
+
+                O seu acesso à Jaguatá foi reativado. Você já pode entrar normalmente.
+
+                Equipe Jaguatá
+                """);
+    }
+
     public Mensagem contaExcluida() {
         return new Mensagem("Sua conta Jaguatá foi excluída", """
                 Olá!

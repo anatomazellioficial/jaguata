@@ -3,6 +3,7 @@
 import { AnimatePresence, m as motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
+import { UsuariosAdmin } from "@/components/UsuariosAdmin";
 import { Avatar, Button, Card, Notice, Segmented, Select, Skeleton, Stat, spring } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { ROTULO_STATUS, type AdminOng, type Auditoria, type Pagina, type Resumo, type StatusMatch } from "@/lib/types";
@@ -20,6 +21,7 @@ const fmtData = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");
 
 export default function AdminPage() {
   const [resumo, setResumo] = useState<Resumo>();
+  const [secao, setSecao] = useState<"ongs" | "usuarios">("ongs");
   const [filtro, setFiltro] = useState<Filtro>("pendentes");
   const [ongs, setOngs] = useState<AdminOng[]>();
   const [erro, setErro] = useState<string>();
@@ -75,7 +77,20 @@ export default function AdminPage() {
         </section>
       )}
 
-      <section>
+      <div className="mb-8">
+        <Segmented label="Seção" value={secao} onChange={setSecao}
+          options={[{ value: "ongs", label: "ONGs" }, { value: "usuarios", label: "Usuários" }]} />
+      </div>
+
+      {secao === "usuarios" && (
+        <section>
+          <h2 className="title mb-2 text-3xl">Usuários</h2>
+          <p className="mb-6 max-w-2xl text-mute">Contas de acesso de empresas, ONGs e administração. Suspensões, links de senha e exclusões ficam na auditoria, sem e-mails.</p>
+          <UsuariosAdmin />
+        </section>
+      )}
+
+      {secao === "ongs" && <section>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="title text-3xl">ONGs</h2>
           <Segmented label="Filtro de ONGs" value={filtro} onChange={setFiltro} options={FILTROS} />
@@ -128,7 +143,7 @@ export default function AdminPage() {
             ))}
           </AnimatePresence>
         </ul>
-      </section>
+      </section>}
 
       <AuditoriaSecao />
     </Shell>
@@ -138,6 +153,7 @@ export default function AdminPage() {
 const ACOES = [
   "REGISTRO", "EMAIL_VERIFICADO", "LOGIN", "SENHA_ALTERADA", "SENHA_REDEFINIDA", "SESSOES_ENCERRADAS", "CONTA_EXCLUIDA",
   "CANDIDATO_CADASTRADO", "CANDIDATO_EXPORTADO", "CANDIDATO_ANONIMIZADO",
+  "USUARIO_SUSPENSO", "USUARIO_REATIVADO", "USUARIO_LINK_ENVIADO", "USUARIO_EXCLUIDO_PELA_ADMINISTRACAO",
   "ONG_VERIFICADA", "ONG_VERIFICACAO_REVOGADA", "MATCH_ENVIADO", "MATCH_ENTREVISTA", "MATCH_CONTRATADO", "MATCH_RECUSADO",
 ];
 

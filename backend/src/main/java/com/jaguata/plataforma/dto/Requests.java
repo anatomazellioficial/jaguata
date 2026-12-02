@@ -127,6 +127,10 @@ public final class Requests {
             Senioridade senioridade) {
     }
 
+    /** Motivo opcional da suspensão; só a administração o vê. */
+    public record SuspenderRequest(@Size(max = 200) String motivo) {
+    }
+
     public record SetoresRequest(@NotNull @Size(max = 15) Set<SetorAtuacao> setores) {
     }
 

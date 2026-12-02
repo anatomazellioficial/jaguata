@@ -172,6 +172,13 @@ for (const vp of [{ nome: "desktop", w: 1280, h: 900 }, { nome: "celular", w: 37
       await page.getByRole("button", { name: "Entrar" }).click();
       await page.waitForURL(/\/admin/);
       await varrer(page, "/admin", vp.nome);
+      await page.getByRole("tab", { name: "Usuários" }).click();
+      await expect(page.getByRole("button", { name: /Suspender/ }).first()).toBeVisible();
+      await varrer(page, "/admin (usuários)", vp.nome);
+      await page.getByRole("button", { name: /Suspender/ }).first().click();
+      await expect(page.getByRole("button", { name: "Suspender conta" })).toBeVisible();
+      await varrer(page, "/admin (suspender)", vp.nome);
+      await page.keyboard.press("Escape");
       await page.goto("/conta");
       await expect(page.getByRole("heading", { name: "Verificação em duas etapas" })).toBeVisible();
       await varrer(page, "/conta (admin, 2FA)", vp.nome);

@@ -227,6 +227,21 @@ Critério que a vaga não exige vale o máximo. Dados antigos sem os novos campo
 - **Novo aceite dos Termos**: ao mudar `Termos.VERSAO`, empresas e ONGs que aceitaram uma versão anterior recebem `403` com `codigo: TERMOS_DESATUALIZADOS` em toda a API (exceto `/api/conta/**` e `/api/auth/**`) e o frontend leva a `/aceitar-termos`. O aceite registra versão e data na auditoria.
 - **Avisos por e-mail** (ligados por padrão; em *Minha conta* dá para desligar tudo ou por tipo): ONG recebe "novas sugestões", "candidato chamado para entrevista" e "contratação"; a empresa recebe "ONG enviou um candidato". Há duas preferências por tipo (**novas sugestões** e **andamento do funil**) e a opção **resumo diário**: quem a escolhe não recebe e-mails na hora; os eventos entram numa fila e saem num único e-mail às 08:00 (Brasília; `app.notificacoes.resumo-cron` muda o horário). Os e-mails **nunca citam nome de candidato** (só o título da vaga e quantidades), vão a quem tem o e-mail verificado e o envio imediato só acontece **depois do commit** da operação.
 
+### Gestão de usuários (administração)
+Aba **Usuários** em `/admin` (só `ROLE_ADMIN`): lista paginada das contas de acesso com busca por e-mail, razão social ou CNPJ e filtros por perfil e situação (ativa, suspensa, e-mail não confirmado).
+
+| Ação | Endpoint | Efeito |
+|---|---|---|
+| Listar | `GET /api/admin/usuarios?papel&status&busca&pagina&tamanho` | Nunca devolve hash de senha nem segredo do 2FA |
+| Suspender | `POST /api/admin/usuarios/{id}/suspender` (`motivo` opcional, até 200 caracteres) | Encerra todas as sessões na hora, bloqueia login e renovação de token, avisa o titular por e-mail |
+| Reativar | `POST /api/admin/usuarios/{id}/reativar` | Libera o acesso e avisa o titular |
+| Link de senha | `POST /api/admin/usuarios/{id}/link-de-senha` | Envia ao **e-mail da própria conta** o link de redefinição (ou de verificação, se o e-mail não foi confirmado); respeita o intervalo de 60 s. A administração nunca vê nem define a senha |
+| Excluir acesso | `DELETE /api/admin/usuarios/{id}` | Remove a conta de acesso e as sessões; os dados cadastrais da empresa ou ONG permanecem |
+
+- Contas de **administrador não podem ser suspensas nem excluídas** por esta tela.
+- Quem está suspenso só descobre isso **depois de acertar a senha** (senha errada continua `401`), para não revelar quais e-mails existem. O fluxo "esqueci a senha" ignora contas suspensas.
+- Tudo vai para a auditoria (`USUARIO_SUSPENSO`, `USUARIO_REATIVADO`, `USUARIO_LINK_ENVIADO`, `USUARIO_EXCLUIDO_PELA_ADMINISTRACAO`) **sem e-mail e sem o motivo**: o motivo fica só na conta, visível à administração.
+
 ### Lote, distribuição entre ONGs e relatórios
 - **Vagas em lote**: `POST /api/empresas/{id}/vagas/lote` cria até 20 vagas iguais de uma vez (cada uma com o seu funil). No frontend: campo *Quantidade de vagas* no formulário.
 - **Busca em lote**: `POST /api/empresas/{id}/vagas/sugestoes-em-lote` roda o match em **todas as vagas abertas**, da mais antiga à mais nova; cada candidato é sugerido a **uma só vaga** do lote (as seguintes o excluem), evitando que 10 vagas iguais recebam os mesmos 10 nomes.
@@ -423,6 +438,13 @@ Variáveis do backend (Render, em *Environment*; os segredos você preenche no p
 - Se a senha tiver caracteres especiais, faça o *percent-encode* dela na `DB_URL`; no Render ela vai separada em `DB_PASSWORD`, sem essa necessidade.
 
 **Endereços de produção.** Backend: <https://jaguata-backend.onrender.com> (`/api/health`). Frontend: <https://jaguata.vercel.app>.
+
+**E-mail (Resend + jaguata.com.br).** O Supabase e o Render não enviam e-mail da aplicação, então os links de verificação e de senha saem por SMTP do **Resend**, com o remetente `nao-responda@jaguata.com.br`:
+
+1. No Resend, *Domains → Add Domain* `jaguata.com.br` (região São Paulo, se disponível) e copie os registros DNS que ele mostra (DKIM em `resend._domainkey`, e SPF/MX do subdomínio `send`).
+2. No **Registro.br** (o DNS do domínio é o padrão do Registro.br, `a.auto.dns.br`), em *Editar zona*, adicione esses registros. O domínio nasce "estacionado para não enviar e-mail" (SPF `v=spf1 -all` e MX nulo na raiz): deixe esses como estão, porque o Resend usa o subdomínio `send` para SPF/retorno e assina o remetente por DKIM.
+3. Quando o Resend marcar o domínio como *Verified*, crie uma *API key* (permissão *Sending access*) e cole em `SPRING_MAIL_PASSWORD` no Render (segredo; o `render.yaml` já traz host `smtp.resend.com`, porta 587, usuário `resend`, `AUTH` e `STARTTLS` ligados e o `MAIL_FROM`).
+4. Recomenda-se publicar também um registro `DMARC` (`_dmarc`, `v=DMARC1; p=none; rua=mailto:...`) e, depois de estável, endurecer a política.
 
 **Backend (Render).** `render.yaml` na raiz descreve o serviço (Docker, `healthCheckPath: /api/health`, `PORT` dinâmico). No Render: *New → Blueprint*, escolha este repositório e preencha as variáveis marcadas como segredo. O plano gratuito **dorme após 15 minutos sem tráfego** e tem 512 MB (o JVM é limitado por `JAVA_TOOL_OPTIONS`); em produção use um plano pago. O plano gratuito não tem região no Brasil (usamos Oregon), então o backend fala com o banco de São Paulo a uma latência maior: para produção, prefira uma região próxima (o plano `starter` permite escolher).
 

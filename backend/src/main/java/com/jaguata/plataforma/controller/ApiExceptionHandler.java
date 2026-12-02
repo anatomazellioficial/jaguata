@@ -3,6 +3,7 @@ package com.jaguata.plataforma.controller;
 import com.jaguata.plataforma.exception.ConsultaNaoEncontradaException;
 import com.jaguata.plataforma.exception.CredenciaisInvalidasException;
 import com.jaguata.plataforma.exception.EntradaInvalidaException;
+import com.jaguata.plataforma.exception.ContaSuspensaException;
 import com.jaguata.plataforma.exception.EmailNaoVerificadoException;
 import com.jaguata.plataforma.exception.ServicoExternoException;
 import com.jaguata.plataforma.exception.SessaoInvalidaException;
@@ -85,6 +86,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail emailNaoVerificado(EmailNaoVerificadoException e) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
         pd.setProperty("codigo", "EMAIL_NAO_VERIFICADO");
+        return pd;
+    }
+
+    /** 403 com código estável: o frontend explica a suspensão (só aparece depois da senha correta). */
+    @ExceptionHandler(ContaSuspensaException.class)
+    ProblemDetail contaSuspensa(ContaSuspensaException e) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        pd.setProperty("codigo", "CONTA_SUSPENSA");
         return pd;
     }
 

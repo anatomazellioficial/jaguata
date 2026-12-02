@@ -31,7 +31,7 @@ async function parse<T>(res: Response): Promise<T> {
   const retry = Number(res.headers.get("Retry-After"));
   const espera = retry > 60 ? `${Math.ceil(retry / 60)} min` : retry > 0 ? `${retry} s` : "um instante";
   const msg =
-    problem?.codigo === "EMAIL_NAO_VERIFICADO" || problem?.codigo === "TERMOS_DESATUALIZADOS" ? problem.detail
+    problem?.codigo === "EMAIL_NAO_VERIFICADO" || problem?.codigo === "TERMOS_DESATUALIZADOS" || problem?.codigo === "CONTA_SUSPENSA" ? problem.detail
     : res.status === 403 ? "Você não tem permissão para esta ação."
     : res.status === 429 ? `Muitas tentativas. Aguarde ${espera} e tente de novo.`
     : problem?.detail ?? "Algo deu errado. Tente novamente.";

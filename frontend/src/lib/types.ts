@@ -55,6 +55,12 @@ export interface Capacidade {
   nivel2Minimo: number; nivel3Minimo: number;
 }
 export const ROTULO_NIVEL: Record<NivelCapacidade, string> = { NIVEL_1: "Nível 1", NIVEL_2: "Nível 2", NIVEL_3: "Nível 3" };
+/** Conta de acesso vista pela administração (nunca traz senha nem segredo do segundo fator). */
+export interface UsuarioAdmin {
+  id: string; email: string; papel: "EMPRESA" | "ONG" | "ADMIN"; entidade: string | null; cnpj: string | null;
+  emailVerificado: boolean; totpAtivo: boolean; suspenso: boolean; suspensoEm: string | null; suspensoMotivo: string | null;
+  sessoesAtivas: number; criadaEm: string;
+}
 export interface AdminOng {
   id: string; cnpj: string; razaoSocial: string; cnaePrincipal: string;
   nivelCapacidade: "NIVEL_1" | "NIVEL_2" | "NIVEL_3"; cep: string; verified: boolean; createdAt: string;

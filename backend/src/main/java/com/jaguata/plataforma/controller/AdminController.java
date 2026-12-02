@@ -8,7 +8,14 @@ import com.jaguata.plataforma.dto.Responses.AuditoriaResponse;
 import com.jaguata.plataforma.dto.Responses.PaginaResponse;
 import com.jaguata.plataforma.dto.Responses.ResumoResponse;
 import com.jaguata.plataforma.repository.*;
+import com.jaguata.plataforma.domain.enums.PapelUsuario;
+import com.jaguata.plataforma.dto.Requests.SuspenderRequest;
+import com.jaguata.plataforma.dto.Responses.UsuarioAdminResponse;
+import com.jaguata.plataforma.service.AdminUsuarioService;
+import com.jaguata.plataforma.service.ContaService;
 import com.jaguata.plataforma.service.OngService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -31,10 +38,12 @@ public class AdminController {
     private final VagaRepository vagaRepo;
     private final MatchRepository matchRepo;
     private final AuditoriaService auditoria;
+    private final AdminUsuarioService usuarios;
 
     public AdminController(OngService ongs, OngRepository ongRepo, EmpresaRepository empresaRepo,
                            CandidatoRepository candidatoRepo, VagaRepository vagaRepo, MatchRepository matchRepo,
-                           AuditoriaService auditoria) {
+                           AuditoriaService auditoria, AdminUsuarioService usuarios) {
+        this.usuarios = usuarios;
         this.auditoria = auditoria;
         this.ongs = ongs;
         this.ongRepo = ongRepo;
@@ -66,6 +75,42 @@ public class AdminController {
                                                        @RequestParam(defaultValue = "0") int pagina,
                                                        @RequestParam(defaultValue = "50") int tamanho) {
         return PaginaResponse.de(auditoria.listar(acao, pagina, tamanho).map(AuditoriaResponse::from));
+    }
+
+    // ------------------------------------------------------------------ usuários (contas de acesso)
+    /** Contas de acesso, com filtros por papel, situação (ATIVA, SUSPENSA, NAO_VERIFICADA) e busca (e-mail, razão social ou CNPJ). */
+    @GetMapping("/usuarios")
+    public PaginaResponse<UsuarioAdminResponse> listarUsuarios(@RequestParam(required = false) PapelUsuario papel,
+                                                               @RequestParam(required = false) AdminUsuarioService.Status status,
+                                                               @RequestParam(required = false) String busca,
+                                                               @RequestParam(defaultValue = "0") int pagina,
+                                                               @RequestParam(defaultValue = "20") int tamanho) {
+        return PaginaResponse.de(usuarios.listar(papel, status, busca, pagina, tamanho));
+    }
+
+    @PostMapping("/usuarios/{id}/suspender")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void suspender(@PathVariable UUID id, @Valid @RequestBody(required = false) SuspenderRequest req) {
+        usuarios.suspender(id, req == null ? null : req.motivo());
+    }
+
+    @PostMapping("/usuarios/{id}/reativar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reativar(@PathVariable UUID id) {
+        usuarios.reativar(id);
+    }
+
+    /** Envia ao titular o link de redefinição de senha (ou de verificação do e-mail). */
+    @PostMapping("/usuarios/{id}/link-de-senha")
+    public Map<String, String> linkDeSenha(@PathVariable UUID id) {
+        ContaService.EnvioAdmin r = usuarios.enviarLinkDeSenha(id);
+        return Map.of("resultado", r.name());
+    }
+
+    @DeleteMapping("/usuarios/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluirUsuario(@PathVariable UUID id) {
+        usuarios.excluir(id);
     }
 
     @GetMapping("/resumo")

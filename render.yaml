@@ -31,5 +31,20 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # E-mail (Resend, domínio jaguata.com.br verificado por DNS): servidor, porta e remetente não são segredo
+      - key: SPRING_MAIL_HOST
+        value: smtp.resend.com
+      - key: SPRING_MAIL_PORT
+        value: "587"
+      - key: SPRING_MAIL_USERNAME
+        value: resend
+      - key: SPRING_MAIL_PASSWORD                            # a chave de API do Resend (segredo)
+        sync: false
+      - key: SPRING_MAIL_AUTH
+        value: "true"
+      - key: SPRING_MAIL_STARTTLS
+        value: "true"
+      - key: MAIL_FROM                                       # modo de teste do Resend (só entrega ao e-mail da conta do Resend)
+        value: Jaguatá <onboarding@resend.dev>               # trocar por nao-responda@jaguata.com.br quando o domínio estiver verificado
       - key: APP_BASE_URL                                    # endereço público do FRONTEND (links dos e-mails)
         sync: false

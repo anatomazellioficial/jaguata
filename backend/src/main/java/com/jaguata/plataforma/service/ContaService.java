@@ -105,6 +105,7 @@ public class ContaService {
     /** Resposta sempre igual. Conta ainda não verificada recebe o link de verificação no lugar. */
     public void esqueciSenha(String email) {
         usuarios.findByEmail(normalizar(email)).ifPresent(u -> {
+            if (u.isSuspenso()) return;          // conta suspensa: mesma resposta de sempre, sem e-mail
             if (!u.isEmailVerificado()) {
                 if (!tokens.emitidoRecentemente(u.getId(), TipoTokenConta.VERIFICACAO_EMAIL, INTERVALO_REENVIO)) enviarVerificacao(u);
                 return;
@@ -114,6 +115,26 @@ public class ContaService {
             Mensagem m = modelos.redefinicaoSenha(token, validadeSenha.toMinutes());
             emails.enviar(u.getEmail(), m.assunto(), m.corpo());
         });
+    }
+
+    /** Resultado do envio pedido pela administração. */
+    public enum EnvioAdmin { REDEFINICAO, VERIFICACAO, AGUARDE }
+
+    /**
+     * A administração dispara o link para o titular da conta: redefinição de senha (ou, se o e-mail ainda não foi
+     * confirmado, o link de verificação). Respeita o intervalo mínimo entre envios; a senha nunca passa pela administração.
+     */
+    public EnvioAdmin enviarLinkPelaAdministracao(Usuario u) {
+        if (!u.isEmailVerificado()) {
+            if (tokens.emitidoRecentemente(u.getId(), TipoTokenConta.VERIFICACAO_EMAIL, INTERVALO_REENVIO)) return EnvioAdmin.AGUARDE;
+            enviarVerificacao(u);
+            return EnvioAdmin.VERIFICACAO;
+        }
+        if (tokens.emitidoRecentemente(u.getId(), TipoTokenConta.REDEFINICAO_SENHA, INTERVALO_REENVIO)) return EnvioAdmin.AGUARDE;
+        String token = tokens.emitir(u.getId(), TipoTokenConta.REDEFINICAO_SENHA, validadeSenha);
+        Mensagem m = modelos.redefinicaoSenha(token, validadeSenha.toMinutes());
+        emails.enviar(u.getEmail(), m.assunto(), m.corpo());
+        return EnvioAdmin.REDEFINICAO;
     }
 
     @Transactional

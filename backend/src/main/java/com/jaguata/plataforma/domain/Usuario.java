@@ -77,8 +77,20 @@ public class Usuario {
     @Column(name = "totp_ultimo_passo")
     private Long totpUltimoPasso;
 
+    /** Conta suspensa pela administração (não entra nem renova a sessão). */
+    @Column(name = "suspenso_em")
+    private OffsetDateTime suspensoEm;
+
+    /** Motivo informado pela administração; só ela o vê (nunca vai a auditoria nem a outros usuários). */
+    @Column(name = "suspenso_motivo", length = 200)
+    private String suspensoMotivo;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public boolean isSuspenso() {
+        return suspensoEm != null;
+    }
 
     @PrePersist
     void onCreate() {

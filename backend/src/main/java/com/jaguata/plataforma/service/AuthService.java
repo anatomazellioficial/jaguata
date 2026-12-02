@@ -210,6 +210,7 @@ public class AuthService {
             }
         }
         tentativas.limpar(e);
+        if (u.isSuspenso()) throw new com.jaguata.plataforma.exception.ContaSuspensaException();   // só após a senha certa
         if (!u.isEmailVerificado()) throw new EmailNaoVerificadoException();
         return u;
     }
@@ -225,7 +226,7 @@ public class AuthService {
     public Tokens renovar(String refreshToken, String userAgent) {
         SessaoService.Rotacao r = sessoes.rotacionar(refreshToken, userAgent);
         Usuario u = usuarios.findById(r.usuarioId()).orElse(null);
-        if (u == null || !u.isEmailVerificado()) {
+        if (u == null || !u.isEmailVerificado() || u.isSuspenso()) {
             sessoes.encerrar(r.novoRefreshToken());
             throw new SessaoInvalidaException();
         }

@@ -108,6 +108,13 @@ public final class Responses {
         }
     }
 
+    /** Conta de acesso vista pela administração (o hash da senha e o segredo do segundo fator nunca saem). */
+    public record UsuarioAdminResponse(UUID id, String email, PapelUsuario papel, String entidade, String cnpj,
+                                       boolean emailVerificado, boolean totpAtivo, boolean suspenso,
+                                       java.time.OffsetDateTime suspensoEm, String suspensoMotivo,
+                                       long sessoesAtivas, java.time.OffsetDateTime criadaEm) {
+    }
+
     public record AdminOngResponse(UUID id, String cnpj, String razaoSocial, String cnaePrincipal,
                                    NivelCapacidade nivelCapacidade, String cep, boolean verified,
                                    java.time.OffsetDateTime createdAt) {
