@@ -63,8 +63,14 @@ test("administração convida outro administrador, que define a senha pelo link 
   const ctx = await browser.newContext({ baseURL });
   const outra = await ctx.newPage();
   await outra.goto(`/redefinir-senha?token=${token}`);
-  await outra.locator("input[type=password]").nth(0).fill(senhaNova);
-  await outra.locator("input[type=password]").nth(1).fill(senhaNova);
+  // preencher antes da hidratação da página é desfeito pelo React: repete até o valor permanecer
+  for (const i of [0, 1]) {
+    const campo = outra.locator("input[type=password]").nth(i);
+    await expect(async () => {
+      await campo.fill(senhaNova);
+      await expect(campo).toHaveValue(senhaNova, { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+  }
   await outra.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(outra.getByText("Todas as sessões foram encerradas")).toBeVisible();
   await outra.goto("/login");
