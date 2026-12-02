@@ -163,16 +163,16 @@ const fmtQuando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateS
 function AuditoriaSecao() {
   const [acao, setAcao] = useState("");
   const [pagina, setPagina] = useState(0);
+  const [TAM, setTam] = useState(15);
   const [dados, setDados] = useState<Pagina<Auditoria>>();
   const [erro, setErro] = useState<string>();
-  const TAM = 15;
 
   useEffect(() => {
     setDados(undefined);
     api<Pagina<Auditoria>>(`admin/auditoria?pagina=${pagina}&tamanho=${TAM}${acao ? `&acao=${acao}` : ""}`)
       .then(setDados)
       .catch((e) => setErro(msg(e)));
-  }, [acao, pagina]);
+  }, [acao, pagina, TAM]);
 
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / TAM)) : 1;
 
@@ -203,12 +203,19 @@ function AuditoriaSecao() {
           ))}
         </ul>
       )}
-      {dados && paginas > 1 && (
-        <div className="mt-5 flex items-center justify-center gap-3">
+      {dados && (
+        <nav aria-label="Paginação da auditoria" className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <Button size="sm" variant="ghost" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)}><ChevronLeft className="h-4 w-4" aria-hidden /> Anterior</Button>
-          <span className="text-sm text-mute">Página {pagina + 1} de {paginas}</span>
+          <span className="text-sm text-mute">Página {pagina + 1} de {paginas} · {dados.total} registro(s)</span>
           <Button size="sm" variant="ghost" disabled={pagina + 1 >= paginas} onClick={() => setPagina((p) => p + 1)}>Próxima <ChevronRight className="h-4 w-4" aria-hidden /></Button>
-        </div>
+          <label className="flex items-center gap-2 text-sm text-mute">
+            Por página
+            <select value={TAM} onChange={(e) => { setTam(Number(e.target.value)); setPagina(0); }}
+              className="rounded-full bg-white/80 px-3 py-1.5 text-sm text-navy shadow-[inset_0_0_0_1px_rgba(16,46,80,.10)] outline-none focus:shadow-[inset_0_0_0_1.5px_#e78b48]">
+              {[15, 30, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+        </nav>
       )}
     </section>
   );
