@@ -122,6 +122,23 @@ public class EmailTemplates {
                 """);
     }
 
+    public Mensagem conviteAdministrador(String token, long horas) {
+        return new Mensagem("Convite para administrar a Jaguatá", """
+                Olá!
+
+                Você foi convidado(a) para ser administrador(a) da plataforma Jaguatá.
+                Para criar a sua senha e ativar o acesso, use o link:
+
+                %s/redefinir-senha?token=%s
+
+                O link vale por %d horas e só pode ser usado uma vez.
+                Depois de entrar, ative a verificação em duas etapas em "Conta".
+                Se você não esperava este convite, ignore esta mensagem: nada será criado sem o seu acesso.
+
+                Equipe Jaguatá
+                """.formatted(base, token, horas));
+    }
+
     public Mensagem contaReativada() {
         return new Mensagem("Sua conta Jaguatá foi reativada", """
                 Olá!

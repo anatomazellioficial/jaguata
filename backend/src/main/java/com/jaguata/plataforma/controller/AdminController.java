@@ -9,6 +9,7 @@ import com.jaguata.plataforma.dto.Responses.PaginaResponse;
 import com.jaguata.plataforma.dto.Responses.ResumoResponse;
 import com.jaguata.plataforma.repository.*;
 import com.jaguata.plataforma.domain.enums.PapelUsuario;
+import com.jaguata.plataforma.dto.Requests.ConviteAdminRequest;
 import com.jaguata.plataforma.dto.Requests.SuspenderRequest;
 import com.jaguata.plataforma.dto.Responses.UsuarioAdminResponse;
 import com.jaguata.plataforma.service.AdminUsuarioService;
@@ -86,6 +87,13 @@ public class AdminController {
                                                                @RequestParam(defaultValue = "0") int pagina,
                                                                @RequestParam(defaultValue = "20") int tamanho) {
         return PaginaResponse.de(usuarios.listar(papel, status, busca, pagina, tamanho));
+    }
+
+    /** Convida um novo administrador por e-mail; a pessoa define a própria senha pelo link. */
+    @PostMapping("/administradores")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, UUID> convidarAdministrador(@Valid @RequestBody ConviteAdminRequest req) {
+        return Map.of("id", usuarios.convidarAdministrador(req.email()));
     }
 
     @PostMapping("/usuarios/{id}/suspender")

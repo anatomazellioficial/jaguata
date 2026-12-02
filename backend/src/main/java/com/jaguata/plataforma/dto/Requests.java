@@ -127,6 +127,10 @@ public final class Requests {
             Senioridade senioridade) {
     }
 
+    /** Convite de novo administrador: só o e-mail; a senha a própria pessoa define pelo link recebido. */
+    public record ConviteAdminRequest(@NotBlank @Email @Size(max = 254) String email) {
+    }
+
     /** Motivo opcional da suspensão; só a administração o vê. */
     public record SuspenderRequest(@Size(max = 200) String motivo) {
     }

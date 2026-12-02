@@ -38,3 +38,39 @@ test("administração suspende, reativa e envia link de senha", async ({ page, r
   await linha.getByRole("button", { name: /Reativar/ }).click();
   await expect(linha.getByText(/Suspensa em/)).toHaveCount(0);
 });
+
+test("administração convida outro administrador, que define a senha pelo link e entra", async ({ page, request, browser, baseURL }) => {
+  const novo = `admin-${Date.now()}@e2e.test`;
+  const senhaNova = "senha-do-novo-admin-2026";
+
+  await page.goto("/login");
+  await page.getByLabel("E-mail").fill(ADMIN_EMAIL);
+  await page.getByLabel("Senha").fill(ADMIN_SENHA);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL(/\/admin/);
+  await page.getByRole("tab", { name: "Usuários" }).click();
+
+  await page.getByRole("button", { name: "Convidar administrador" }).click();
+  await page.getByLabel("E-mail da pessoa").fill(novo);
+  await page.getByRole("button", { name: "Enviar convite", exact: true }).click();
+  await expect(page.getByText("Convite enviado.")).toBeVisible();
+
+  const email = await aguardarEmail(request, novo, "Convite");
+  const token = /redefinir-senha\?token=([\w-]+)/.exec(email.texto)?.[1];
+  expect(token).toBeTruthy();
+
+  // a pessoa convidada, em outro navegador, cria a senha e entra na administração
+  const ctx = await browser.newContext({ baseURL });
+  const outra = await ctx.newPage();
+  await outra.goto(`/redefinir-senha?token=${token}`);
+  await outra.locator("input[type=password]").nth(0).fill(senhaNova);
+  await outra.locator("input[type=password]").nth(1).fill(senhaNova);
+  await outra.getByRole("button", { name: "Salvar nova senha" }).click();
+  await expect(outra.getByText("Todas as sessões foram encerradas")).toBeVisible();
+  await outra.goto("/login");
+  await outra.getByLabel("E-mail").fill(novo);
+  await outra.getByLabel("Senha").fill(senhaNova);
+  await outra.getByRole("button", { name: "Entrar" }).click();
+  await outra.waitForURL(/\/admin/);
+  await ctx.close();
+});

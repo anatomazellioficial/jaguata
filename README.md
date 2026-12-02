@@ -237,8 +237,10 @@ Aba **Usuários** em `/admin` (só `ROLE_ADMIN`): lista paginada das contas de a
 | Reativar | `POST /api/admin/usuarios/{id}/reativar` | Libera o acesso e avisa o titular |
 | Link de senha | `POST /api/admin/usuarios/{id}/link-de-senha` | Envia ao **e-mail da própria conta** o link de redefinição (ou de verificação, se o e-mail não foi confirmado); respeita o intervalo de 60 s. A administração nunca vê nem define a senha |
 | Excluir acesso | `DELETE /api/admin/usuarios/{id}` | Remove a conta de acesso e as sessões; os dados cadastrais da empresa ou ONG permanecem |
+| Convidar administrador | `POST /api/admin/administradores` (`email`) | Cria a conta ADMIN com uma senha aleatória que ninguém conhece e envia ao e-mail informado um link (**72 h**, uso único) para a própria pessoa definir a senha; o link também confirma o e-mail. A conta pendente aparece como "E-mail não confirmado" e tem o botão **Reenviar convite** |
 
 - Contas de **administrador não podem ser suspensas nem excluídas** por esta tela.
+- Quem recebe o convite deve ativar a **verificação em duas etapas** em *Conta*. O convite aparece na auditoria como `ADMIN_CONVIDADO`, sem e-mail.
 - Quem está suspenso só descobre isso **depois de acertar a senha** (senha errada continua `401`), para não revelar quais e-mails existem. O fluxo "esqueci a senha" ignora contas suspensas.
 - Tudo vai para a auditoria (`USUARIO_SUSPENSO`, `USUARIO_REATIVADO`, `USUARIO_LINK_ENVIADO`, `USUARIO_EXCLUIDO_PELA_ADMINISTRACAO`) **sem e-mail e sem o motivo**: o motivo fica só na conta, visível à administração.
 

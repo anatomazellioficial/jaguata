@@ -124,7 +124,7 @@ class AdminUsuariosTest {
         assertFalse(bruto.contains("senhaHash") || bruto.contains("senha_hash") || bruto.contains("totpSegredo"));
 
         // papel e situação
-        call(HttpMethod.GET, "/api/admin/usuarios?papel=ADMIN", null, adm).andExpect(jsonPath("$.itens[0].email").value(ADMIN_EMAIL));
+        call(HttpMethod.GET, "/api/admin/usuarios?papel=ADMIN&busca=" + ADMIN_EMAIL, null, adm).andExpect(jsonPath("$.itens[0].email").value(ADMIN_EMAIL));
         call(HttpMethod.POST, "/api/admin/usuarios/" + ong.userId() + "/suspender", null, adm).andExpect(status().isNoContent());
         call(HttpMethod.GET, "/api/admin/usuarios?status=SUSPENSA&busca=" + ong.email(), null, adm)
                 .andExpect(jsonPath("$.itens", hasSize(1))).andExpect(jsonPath("$.itens[0].suspenso").value(true));
@@ -231,5 +231,47 @@ class AdminUsuariosTest {
         Conta d = criar("ong");
         call(HttpMethod.POST, "/api/admin/usuarios/" + d.userId() + "/suspender", "{\"motivo\":\"" + "x".repeat(201) + "\"}", adm)
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- convite de administrador ----------
+    @Test
+    void convidarAdministradorEnviaLinkEAPessoaDefineASenha() throws Exception {
+        String adm = tokenAdmin();
+        String novo = email();
+        // só administrador convida
+        Conta c = criar("empresa");
+        call(HttpMethod.POST, "/api/admin/administradores", "{\"email\":\"" + novo + "\"}", c.access()).andExpect(status().isForbidden());
+        call(HttpMethod.POST, "/api/admin/administradores", "{\"email\":\"nao-e-email\"}", adm).andExpect(status().isBadRequest());
+
+        call(HttpMethod.POST, "/api/admin/administradores", "{\"email\":\"" + novo + "\"}", adm).andExpect(status().isCreated());
+        String token = emails.ultimoToken(novo, "redefinir-senha");
+        assertNotNull(token, "a pessoa convidada recebe o link");
+        assertTrue(emails.para(novo).get(0).assunto().contains("Convite"));
+
+        // antes de aceitar não entra (e-mail não confirmado), nem com chute de senha
+        call(HttpMethod.POST, "/api/auth/login", "{\"email\":\"%s\",\"senha\":\"qualquer-senha-123\"}".formatted(novo), null)
+                .andExpect(status().isUnauthorized());
+        // e-mail já em uso
+        call(HttpMethod.POST, "/api/admin/administradores", "{\"email\":\"" + novo + "\"}", adm).andExpect(status().isUnprocessableEntity());
+
+        // reenvio imediato é contido; depois do aceite o link é de uso único
+        call(HttpMethod.POST, "/api/admin/usuarios/" + idDe(novo, adm) + "/link-de-senha", null, adm)
+                .andExpect(jsonPath("$.resultado").value("AGUARDE"));
+        call(HttpMethod.POST, "/api/auth/senha/redefinir", "{\"token\":\"%s\",\"novaSenha\":\"senha-do-novo-admin-77\"}".formatted(token), null)
+                .andExpect(status().isNoContent());
+        call(HttpMethod.POST, "/api/auth/senha/redefinir", "{\"token\":\"%s\",\"novaSenha\":\"outra-senha-do-admin-88\"}".formatted(token), null)
+                .andExpect(status().isBadRequest());
+
+        String acesso = loginCompleto(novo, "senha-do-novo-admin-77").get("accessToken").asText();
+        call(HttpMethod.GET, "/api/admin/usuarios", null, acesso).andExpect(status().isOk());
+
+        JsonNode trilha = body(call(HttpMethod.GET, "/api/admin/auditoria?acao=ADMIN_CONVIDADO", null, adm).andExpect(status().isOk()));
+        assertTrue(trilha.get("itens").size() >= 1);
+        assertFalse(trilha.toString().contains("@"), "a auditoria não guarda e-mails");
+    }
+
+    String idDe(String email, String adm) throws Exception {
+        return body(call(HttpMethod.GET, "/api/admin/usuarios?busca=" + email, null, adm).andExpect(status().isOk()))
+                .get("itens").get(0).get("id").asText();
     }
 }

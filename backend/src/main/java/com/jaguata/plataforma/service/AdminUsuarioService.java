@@ -51,10 +51,13 @@ public class AdminUsuarioService {
     private final AuditoriaService auditoria;
     private final EmailSender emails;
     private final EmailTemplates modelos;
+    private final org.springframework.security.crypto.password.PasswordEncoder encoder;
 
     public AdminUsuarioService(UsuarioRepository usuarios, EmpresaRepository empresas, OngRepository ongs,
                                SessaoService sessoes, ContaService contas, AuditoriaService auditoria,
-                               EmailSender emails, EmailTemplates modelos) {
+                               EmailSender emails, EmailTemplates modelos,
+                               org.springframework.security.crypto.password.PasswordEncoder encoder) {
+        this.encoder = encoder;
         this.usuarios = usuarios;
         this.empresas = empresas;
         this.ongs = ongs;
@@ -151,6 +154,28 @@ public class AdminUsuarioService {
         auditoria.registrarComoAtual("USUARIO_REATIVADO", "usuario", id, u.getPapel().name());
         Mensagem m = modelos.contaReativada();
         emails.enviar(u.getEmail(), m.assunto(), m.corpo());
+    }
+
+    /**
+     * Convida um novo administrador: cria a conta com senha aleatória que ninguém conhece e envia, ao e-mail
+     * informado, o link para a pessoa definir a própria senha. Sem e-mail confirmado a conta não entra.
+     */
+    @Transactional
+    public UUID convidarAdministrador(String email) {
+        String e = email.trim().toLowerCase(Locale.ROOT);
+        if (usuarios.existsByEmail(e)) throw new RegraNegocioException("Já existe uma conta com este e-mail.");
+        byte[] aleatorio = new byte[32];
+        new java.security.SecureRandom().nextBytes(aleatorio);
+        Usuario u = new Usuario();
+        u.setEmail(e);
+        u.setSenhaHash(encoder.encode(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(aleatorio)));
+        u.setPapel(PapelUsuario.ADMIN);
+        u.setTermosVersao("admin");
+        u.setTermosAceitosEm(OffsetDateTime.now());
+        u = usuarios.save(u);
+        contas.enviarConviteAdministrador(u);
+        auditoria.registrarComoAtual("ADMIN_CONVIDADO", "usuario", u.getId(), null);
+        return u.getId();
     }
 
     /** Envia ao titular o link de redefinição de senha (ou de verificação do e-mail, se ainda não confirmado). */

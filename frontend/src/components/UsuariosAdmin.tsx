@@ -1,7 +1,7 @@
 "use client";
 
 import { m as motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, KeyRound, Search, ShieldCheck, ShieldOff, Trash2, UserCheck, UserX } from "lucide-react";
+import { ChevronLeft, ChevronRight, KeyRound, Search, Send, ShieldCheck, ShieldOff, Trash2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Avatar, Button, Card, Notice, Select, Sheet, Skeleton, spring } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
@@ -29,6 +29,20 @@ export function UsuariosAdmin() {
   const [suspender, setSuspender] = useState<UsuarioAdmin>();
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [convidar, setConvidar] = useState(false);
+  const [emailConvite, setEmailConvite] = useState("");
+  const [erroConvite, setErroConvite] = useState<string>();
+
+  async function enviarConvite() {
+    setEnviando(true); setErroConvite(undefined);
+    try {
+      await api("admin/administradores", { method: "POST", body: { email: emailConvite.trim() } });
+      setConvidar(false); setEmailConvite("");
+      setAviso("Convite enviado. A pessoa define a própria senha pelo link, que vale 72 horas.");
+      setPapel("ADMIN"); setSituacao(""); setPagina(0);
+      await carregar();
+    } catch (e) { setErroConvite(msg(e)); } finally { setEnviando(false); }
+  }
 
   // espera a pessoa parar de digitar antes de buscar
   useEffect(() => {
@@ -80,6 +94,11 @@ export function UsuariosAdmin() {
 
   return (
     <section aria-label="Usuários">
+      <div className="mb-4 flex justify-end">
+        <Button size="sm" onClick={() => { setErroConvite(undefined); setEmailConvite(""); setConvidar(true); }}>
+          <UserPlus aria-hidden className="h-4 w-4" /> Convidar administrador
+        </Button>
+      </div>
       <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_12rem_12rem]">
         <label className="block text-[13px] font-medium text-mute">
           Buscar (e-mail, razão social ou CNPJ)
@@ -121,7 +140,13 @@ export function UsuariosAdmin() {
             </div>
 
             {u.papel === "ADMIN" ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-mute"><ShieldOff aria-hidden className="h-4 w-4" /> Sem ações para administradores</span>
+              !u.emailVerificado ? (
+                <Button size="sm" variant="ghost" loading={busyId === u.id} onClick={() => enviarLink(u)}>
+                  <Send aria-hidden className="h-4 w-4" /> Reenviar convite
+                </Button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs text-mute"><ShieldOff aria-hidden className="h-4 w-4" /> Sem ações para administradores</span>
+              )
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {excluir === u.id ? (
@@ -154,6 +179,21 @@ export function UsuariosAdmin() {
           <Button size="sm" variant="ghost" disabled={pagina + 1 >= paginas} onClick={() => setPagina((p) => p + 1)}>Próxima <ChevronRight className="h-4 w-4" aria-hidden /></Button>
         </div>
       )}
+
+      <Sheet open={convidar} onClose={() => setConvidar(false)} title="Convidar administrador">
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void enviarConvite(); }}>
+          <p className="text-sm text-mute">
+            A pessoa recebe um e-mail com um link (válido por 72 horas) para criar a própria senha. Você nunca vê nem define a senha dela.
+            Ela terá acesso total à administração: convide só quem precisa.
+          </p>
+          <label className="block text-[13px] font-medium text-mute">
+            E-mail da pessoa
+            <input type="email" required maxLength={254} autoComplete="off" value={emailConvite} onChange={(e) => setEmailConvite(e.target.value)} className={campo} />
+          </label>
+          {erroConvite && <Notice>{erroConvite}</Notice>}
+          <Button type="submit" className="w-full !py-3.5" loading={enviando}>Enviar convite</Button>
+        </form>
+      </Sheet>
 
       <Sheet open={!!suspender} onClose={() => setSuspender(undefined)} title="Suspender conta">
         {suspender && (

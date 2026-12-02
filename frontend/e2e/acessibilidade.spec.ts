@@ -175,6 +175,10 @@ for (const vp of [{ nome: "desktop", w: 1280, h: 900 }, { nome: "celular", w: 37
       await page.getByRole("tab", { name: "Usuários" }).click();
       await expect(page.getByRole("button", { name: /Suspender/ }).first()).toBeVisible();
       await varrer(page, "/admin (usuários)", vp.nome);
+      await page.getByRole("button", { name: "Convidar administrador" }).click();
+      await expect(page.getByRole("button", { name: "Enviar convite", exact: true })).toBeVisible();
+      await varrer(page, "/admin (convidar)", vp.nome);
+      await page.keyboard.press("Escape");
       await page.getByRole("button", { name: /Suspender/ }).first().click();
       await expect(page.getByRole("button", { name: "Suspender conta" })).toBeVisible();
       await varrer(page, "/admin (suspender)", vp.nome);

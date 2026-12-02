@@ -40,6 +40,7 @@ import java.util.UUID;
 @Service
 public class ContaService {
 
+    static final long VALIDADE_CONVITE_HORAS = 72;
     private static final Duration INTERVALO_REENVIO = Duration.ofSeconds(60);
 
     private final UsuarioRepository usuarios;
@@ -125,6 +126,11 @@ public class ContaService {
      * confirmado, o link de verificação). Respeita o intervalo mínimo entre envios; a senha nunca passa pela administração.
      */
     public EnvioAdmin enviarLinkPelaAdministracao(Usuario u) {
+        if (u.getPapel() == PapelUsuario.ADMIN && !u.isEmailVerificado()) {   // convite pendente: reenvia o convite
+            if (tokens.emitidoRecentemente(u.getId(), TipoTokenConta.REDEFINICAO_SENHA, INTERVALO_REENVIO)) return EnvioAdmin.AGUARDE;
+            enviarConviteAdministrador(u);
+            return EnvioAdmin.REDEFINICAO;
+        }
         if (!u.isEmailVerificado()) {
             if (tokens.emitidoRecentemente(u.getId(), TipoTokenConta.VERIFICACAO_EMAIL, INTERVALO_REENVIO)) return EnvioAdmin.AGUARDE;
             enviarVerificacao(u);
@@ -137,17 +143,25 @@ public class ContaService {
         return EnvioAdmin.REDEFINICAO;
     }
 
+    /** Convite de administrador: o link define a primeira senha (e confirma o e-mail) e vale mais que o de redefinição. */
+    public void enviarConviteAdministrador(Usuario u) {
+        Duration validade = Duration.ofHours(VALIDADE_CONVITE_HORAS);
+        String token = tokens.emitir(u.getId(), TipoTokenConta.REDEFINICAO_SENHA, validade);
+        Mensagem m = modelos.conviteAdministrador(token, validade.toHours());
+        emails.enviar(u.getEmail(), m.assunto(), m.corpo());
+    }
+
     @Transactional
     public void redefinirSenha(String token, String novaSenha) {
         UUID id = tokens.validar(token, TipoTokenConta.REDEFINICAO_SENHA);   // ainda não gasta o link
         Usuario u = usuarios.findById(id).orElseThrow(com.jaguata.plataforma.exception.TokenInvalidoException::new);
         SenhaPolicy.validar(novaSenha, u.getEmail());                         // senha fraca não queima o link
         tokens.consumir(token, TipoTokenConta.REDEFINICAO_SENHA);
-        trocarSenha(u, novaSenha);
         if (!u.isEmailVerificado()) {   // quem recebeu o link no e-mail provou o controle dele
-            u.setEmailVerificado(true);
+            u.setEmailVerificado(true);  // antes de trocarSenha: encerrar sessões é uma query em lote que desanexa a entidade
             u.setEmailVerificadoEm(OffsetDateTime.now());
         }
+        trocarSenha(u, novaSenha);
         auditoria.registrar(u.getId(), u.getPapel().name(), "SENHA_REDEFINIDA", "usuario", u.getId(), null);
         avisarSenhaAlterada(u);
     }
