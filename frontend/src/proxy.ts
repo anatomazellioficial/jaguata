@@ -41,6 +41,13 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/demo", req.url));
   }
 
+  // "Entrar" com sessão ativa leva direto ao painel. Só sem ?next=: o redirecionamento por sessão expirada
+  // sempre leva o next, então uma sessão morta nunca fica num laço entre /login e a área privada.
+  if (pathname === "/login" && !req.nextUrl.searchParams.has("next")) {
+    const info = decodeToken(req.cookies.get(COOKIE)?.value, true);
+    if (info) return NextResponse.redirect(new URL(homeFor(info.papel), req.url));
+  }
+
   if (PRIVADAS.some((a) => pathname === a || pathname.startsWith(a + "/"))) {
     // access token vencido ainda indica o papel; o BFF o renova na primeira chamada à API.
     // Sem nenhum dos dois cookies, não há sessão: login.

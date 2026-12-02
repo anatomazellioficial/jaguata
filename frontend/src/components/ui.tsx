@@ -239,12 +239,15 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const controls = useDragControls();
   const ref = useRef<HTMLDivElement>(null);
+  // onClose costuma ser uma função nova a cada render do pai: guardada em ref para não refazer o efeito (e roubar o foco) a cada tecla
+  const fechar = useRef(onClose);
+  useEffect(() => { fechar.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
     const anterior = document.activeElement as HTMLElement | null;   // devolve o foco a quem abriu o diálogo
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onClose();
+      if (e.key === "Escape") return fechar.current();
       if (e.key !== "Tab" || !ref.current) return;
       // prende o Tab dentro do diálogo (aria-modal): do último elemento volta ao primeiro e vice-versa
       const focaveis = [...ref.current.querySelectorAll<HTMLElement>(
@@ -265,7 +268,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       document.body.style.overflow = prev;
       anterior?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>

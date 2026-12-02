@@ -74,3 +74,29 @@ test("administração convida outro administrador, que define a senha pelo link 
   await outra.waitForURL(/\/admin/);
   await ctx.close();
 });
+
+test("quem já está logado e clica em Entrar vai direto ao painel", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("E-mail").fill(ADMIN_EMAIL);
+  await page.getByLabel("Senha").fill(ADMIN_SENHA);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL(/\/admin/);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Entrar", exact: true }).click();
+  await page.waitForURL(/\/admin/);
+});
+
+test("o campo do convite mantém o foco enquanto se digita", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("E-mail").fill(ADMIN_EMAIL);
+  await page.getByLabel("Senha").fill(ADMIN_SENHA);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL(/\/admin/);
+  await page.getByRole("tab", { name: "Usuários" }).click();
+  await page.getByRole("button", { name: "Convidar administrador" }).click();
+  const campo = page.getByLabel("E-mail da pessoa");
+  await campo.click();
+  await page.keyboard.type("pessoa@exemplo.com");   // tecla a tecla: o foco não pode sair do campo
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveValue("pessoa@exemplo.com");
+});
